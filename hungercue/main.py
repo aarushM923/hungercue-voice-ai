@@ -22,6 +22,7 @@ from hungercue.dashboard.routes import build_router
 from hungercue.pipeline.call_session import CallSession
 from hungercue.services import AppContainer, build_container
 from hungercue.telephony import twilio_stream as ts
+from hungercue.web.routes import build_public_router
 
 log = logging.getLogger("hungercue")
 
@@ -74,6 +75,7 @@ def create_app(settings: Settings | None = None, builder: ContainerBuilder = bui
     app = FastAPI(title="HungerCue v2", lifespan=lifespan)
     app.state.settings = settings
     app.include_router(build_router(settings))  # /dashboard (password protected)
+    app.include_router(build_public_router(settings))  # / home page and the online donation form
 
     def container_of(request: Request | WebSocket) -> AppContainer:
         return request.app.state.container  # type: ignore[no-any-return]

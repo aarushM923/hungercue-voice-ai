@@ -1,0 +1,9 @@
+{% extends "public_base.html" %}
+{% block title %}Pickup booked · HungerCue{% endblock %}
+{% block body %}
+<h1>Thank you, your pickup is booked.</h1>
+<p class="lede">We're matching it with a shelter and a volunteer now.
+{% if sms_enabled %}You'll get a text with your volunteer's name.{% else %}A coordinator will confirm it with you.{% endif %}</p>
+<p>Something changed? Call <a href="tel:{{ phone }}">{{ phone_display }}</a>.</p>
+<p><a href="/">Back to the home page</a></p>
+{% endblock %}

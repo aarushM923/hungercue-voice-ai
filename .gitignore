@@ -17,3 +17,6 @@ evals/results/raw/
 
 # macOS
 .DS_Store
+
+# Local editor and assistant settings
+.claude/

@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from hungercue.booking import book_donation, safe_geocode
 from hungercue.db.repo import Repo
 from hungercue.matching.geo import canonical_neighborhood
 from hungercue.phone import normalize_phone
@@ -120,14 +121,7 @@ def _clean(args: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _geo(ctx: ToolContext, text: str | None) -> tuple[float | None, float | None]:
-    if not text or ctx.geocode is None:
-        return None, None
-    try:
-        point = await ctx.geocode(text)
-    except Exception as e:  # geocoding is a nice-to-have; never fail a booking over it
-        log.warning("geocode failed for %r: %s", text, e)
-        return None, None
-    return point if point else (None, None)
+    return await safe_geocode(ctx.geocode, text)
 
 
 def _valid_hhmm(value: str | None) -> bool:
@@ -164,29 +158,22 @@ async def log_donation(ctx: ToolContext, **a: Any) -> dict[str, Any]:
         return {"ok": False, "error": "Need the pickup address."}
 
     phone = normalize_phone(ctx.state.from_number)
-    lat, lon = await _geo(ctx, a["address"])
-    restaurant = await ctx.repo.upsert_restaurant(
+    pickup = await book_donation(
+        ctx.repo,
+        ctx.geocode,
         phone or f"unknown:{ctx.state.call_sid}",
-        name=a.get("business_name") or None,
-        contact_name=a.get("contact_name") or None,
-        address=a["address"],
-        lat=lat,
-        lon=lon,
+        source_id=ctx.state.call_sid,
         language=ctx.state.language,
-    )
-    pickup = await ctx.repo.create_pickup(
-        restaurant.id,
+        business_name=a.get("business_name"),
+        contact_name=a.get("contact_name"),
         items=a.get("items", ""),
         quantity=a.get("quantity", ""),
-        servings=max(0, int(a.get("servings_estimate") or 0)),
-        food_tags=[t.lower() for t in a.get("food_tags") or []],
-        pickup_start=start,
-        pickup_end=end,
+        servings=int(a.get("servings_estimate") or 0),
+        food_tags=a.get("food_tags") or [],
+        start=start,
+        end=end,
         address=a["address"],
-        lat=lat,
-        lon=lon,
         notes=a.get("notes") or "",
-        call_sid=ctx.state.call_sid,
     )
     ctx.state.pickup_id = pickup.id
     await _record_outcome(ctx, "restaurant", "pickup_booked")

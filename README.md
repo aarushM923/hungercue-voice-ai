@@ -121,6 +121,12 @@ Without AI keys the server still starts; calls then just echo the caller's audio
 | `DASHBOARD_USER`, `DASHBOARD_PASSWORD` | dashboard login (no password = dashboard off) | `/dashboard` |
 | `DATABASE_URL`, `REDIS_URL` | Postgres and Redis in production; SQLite and in-memory by default | production |
 
+## Public web page
+
+`/` is the public home page: what HungerCue is, a tap-to-call button for the number, and what restaurants, shelters and volunteers say when they call. Restaurants that would rather type can book a pickup with the form on the same page (`POST /donate`). A web booking goes through the same code as a phone booking (`hungercue/booking.py`), then the same matching and follow-up, so it shows up on the dashboard like any other pickup; its source id starts with `web-` and its notes with `[web form]`.
+
+Because the form is public and has no login, it has two simple guards against abuse: a hidden "honeypot" field that people never see but spam bots fill in, and a limit of 5 bookings per hour from one connection. Until texting is switched on, the page says a coordinator will confirm, instead of promising a text.
+
 ## Coordinator dashboard
 
 `/dashboard` (HTTP Basic login): the day's pickups and match status, recent calls with transcripts and stereo recordings (caller left, agent right), the SMS log, a stacked chart of where each reply's response time went, and a button to re-optimize the day's matches.
@@ -135,7 +141,8 @@ Without AI keys the server still starts; calls then just echo the caller's audio
 
 ```
 hungercue/
-  main.py              FastAPI routes: /voice, /media, /sms, /voicemail, /dashboard
+  main.py              FastAPI routes: /voice, /media, /sms, /voicemail, /dashboard, public pages
+  booking.py           saving a donation, shared by the phone agent and the web form
   services.py          builds and wires all real services at startup
   pipeline/            CallSession (the per-call orchestrator), latency, cost
   telephony/           Twilio Media Streams protocol, call control
@@ -146,6 +153,7 @@ hungercue/
   sheets/              Google Sheets coordinator log
   privacy/             30-day audio retention
   dashboard/           coordinator pages
+  web/                 public home page and online donation form
   db/, state/          Postgres models and queries, Redis call state
 evals/                 100-call evaluation suite
 tests/                 pytest suite (all external services faked)
