@@ -81,6 +81,12 @@ async def main(args: argparse.Namespace) -> int:
     store = SessionStore(make_redis(""))
     openai = AsyncOpenAI(api_key=settings.openai_api_key)
     http = httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0))
+    # The simulated caller gets its OWN connection pool and OpenAI client. In the
+    # failed Nov 5 run both sides shared one pool, so a stalled Deepgram request
+    # hit the caller and the agent at the same moment and every call died. Keeping
+    # them apart means a caller-side problem can't disturb the system under test.
+    caller_http = httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0))
+    caller_openai = AsyncOpenAI(api_key=settings.openai_api_key, timeout=30.0, max_retries=3)
     agent_tts = AuraTTS(settings.deepgram_api_key, settings.tts_voice_en, settings.tts_voice_es, client=http)
     vad_session = load_session()
     call_settings = settings.model_copy(update={"recordings_dir": str(raw / "recordings")})
@@ -103,8 +109,8 @@ async def main(args: argparse.Namespace) -> int:
 
     async def one(s) -> None:
         async with sem:
-            caller_tts = AuraTTS(settings.deepgram_api_key, s.conditions.voice, s.conditions.voice, client=http)
-            brain = LLMCaller(openai, settings.llm_model, s, now_local(settings.timezone))
+            caller_tts = AuraTTS(settings.deepgram_api_key, s.conditions.voice, s.conditions.voice, client=caller_http)
+            brain = LLMCaller(caller_openai, settings.llm_model, s, now_local(settings.timezone))
             r = await run_scenario(s, services_factory, brain, caller_tts, repo, now_local(settings.timezone))
             results.append(asdict(r))
             ok = sum(f["ok"] for f in r.fields)
@@ -113,6 +119,7 @@ async def main(args: argparse.Namespace) -> int:
 
     await asyncio.gather(*(one(s) for s in scenarios))
     await http.aclose()
+    await caller_http.aclose()
     await db.close()
 
     results.sort(key=lambda r: r["scenario_id"])

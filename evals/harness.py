@@ -32,6 +32,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any
 
+import httpx
 import numpy as np
 
 from evals.audio import background_frame, degrade, mulaw_frames
@@ -226,9 +227,44 @@ async def wait_agent_done(session: CallSession, twilio: FakeTwilio, actions: Eva
         await asyncio.sleep(0.05)
 
 
+# Retries for the SIMULATED CALLER's speech only. The Nov 5 2026 dry run lost
+# every call because one Deepgram request stalled (ReadTimeout) or dropped
+# (ReadError) while the caller was "talking", and the harness had no second try.
+# Retrying here is safe: the caller's audio is fully downloaded before any of
+# it is played, so a retry can never make the caller repeat half a sentence.
+# The agent under test gets NO retries from the eval: it must cope on its own.
+CALLER_TTS_ATTEMPTS = 4
+CALLER_TTS_BACKOFF_S = 0.5  # waits 0.5 s, 1 s, 2 s between attempts
+
+
+def is_transient(e: Exception) -> bool:
+    """Network hiccups and overloaded-server answers, worth trying again."""
+    if isinstance(e, httpx.TransportError):  # includes ReadTimeout, ReadError, ConnectError
+        return True
+    if isinstance(e, httpx.HTTPStatusError):
+        return e.response.status_code == 429 or e.response.status_code >= 500
+    return False
+
+
+async def caller_speech(tts: TTSClient, text: str, language: str,
+                        attempts: int = CALLER_TTS_ATTEMPTS, backoff_s: float = CALLER_TTS_BACKOFF_S,
+                        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> bytes:
+    """Download the whole utterance, retrying transient failures with exponential backoff."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return b"".join([chunk async for chunk in tts.synthesize(text, language)])
+        except Exception as e:
+            if not is_transient(e) or attempt == attempts:
+                raise
+            delay = backoff_s * 2 ** (attempt - 1)
+            log.warning("caller TTS %s (attempt %d/%d), retrying in %.1f s", type(e).__name__, attempt, attempts, delay)
+            await sleep(delay)
+    raise AssertionError("unreachable")
+
+
 async def synthesize_frames(tts: TTSClient, text: str, scenario: Scenario, rng: np.random.Generator) -> tuple[list[bytes], int]:
     """Caller speech: TTS in the caller's voice, then noise/mumbling applied."""
-    audio = b"".join([chunk async for chunk in tts.synthesize(text, scenario.language)])
+    audio = await caller_speech(tts, text, scenario.language)
     c = scenario.conditions
     pcm = degrade(mulaw_to_pcm16(audio), c.noise, c.snr_db, c.mumble, rng)
     return mulaw_frames(pcm16_to_mulaw(pcm)), len(text)

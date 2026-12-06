@@ -5,12 +5,14 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
+import httpx
 import numpy as np
+import pytest
 
 from evals import report
 from evals.audio import FRAME, background_frame, degrade, make_noise, mulaw_frames, rms
 from evals.caller import HANGUP, ScriptedCaller, persona_prompt
-from evals.harness import run_scenario
+from evals.harness import caller_speech, is_transient, run_scenario
 from evals.scenarios import Conditions, Scenario, generate, load, smoke_subset
 from evals.score import (
     address_ok, completed, keywords_ok, numbers_in, score_restaurant, score_shelter, score_volunteer, street_key,
@@ -20,6 +22,8 @@ from hungercue.db.models import Pickup, Shelter, Volunteer
 from hungercue.db.repo import Repo
 from hungercue.pipeline.call_session import Services
 from hungercue.state.session_store import SessionStore, make_redis
+from hungercue.tts import aura
+from hungercue.tts.aura import AuraTTS
 from tests.fakes import LOUD, FakeOpenAI, FakeSTT, FakeTTS, loudness_vad, text_chunks, tool_chunks
 
 CALL_DATE = datetime(2026, 11, 3, 10)
@@ -219,3 +223,106 @@ async def test_caller_says_words_before_hanging_up() -> None:
     caller = LLMCaller(Client(), "m", s, CALL_DATE)
     assert await caller.reply("¿Es correcto?") == "Sí, es correcto."  # the agent hears the yes
     assert await caller.reply("Gracias") == HANGUP  # then the call ends
+
+
+# ---------------------------------------------------------------- caller TTS: slow-service regression
+
+class SlowThenOK:
+    """A real local HTTP server standing in for Deepgram.
+
+    The first `stall` requests are accepted and then never answered, exactly
+    the "connected, but no bytes come back" stall that produced ReadTimeout in
+    the Nov 5 2026 dry run. Later requests get 0.1 s of audio.
+    """
+
+    def __init__(self, stall: int) -> None:
+        self.stall = stall
+        self.requests = 0
+
+    async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.readuntil(b"\r\n\r\n")  # request line and headers
+        self.requests += 1
+        if self.requests <= self.stall:
+            await asyncio.sleep(3600)  # hang; the client's read timeout fires first
+            return
+        body = b"\x7f" * 800
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
+        await writer.drain()
+        writer.close()
+
+    async def __aenter__(self) -> str:
+        self.server = await asyncio.start_server(self.handle, "127.0.0.1", 0)
+        port = self.server.sockets[0].getsockname()[1]
+        return f"http://127.0.0.1:{port}/v1/speak"
+
+    async def __aexit__(self, *exc) -> None:
+        self.server.close()
+
+
+def slow_tts(url: str, monkeypatch) -> AuraTTS:
+    monkeypatch.setattr(aura, "SPEAK_URL", url)
+    # A short read timeout keeps the test fast; the stall is the same as the real one.
+    return AuraTTS("key", "v", "v", client=httpx.AsyncClient(timeout=httpx.Timeout(0.3, connect=1.0)))
+
+
+async def no_sleep(_: float) -> None:
+    pass
+
+
+async def test_stalled_tts_reproduces_the_read_timeout(monkeypatch) -> None:
+    # Without caller retries (the old behaviour) a stall kills the utterance. AuraTTS
+    # itself retries once, so two stalled requests in a row are enough to fail.
+    async with SlowThenOK(stall=2) as url:
+        tts = slow_tts(url, monkeypatch)
+        with pytest.raises(httpx.ReadTimeout):
+            await caller_speech(tts, "hello", "en", attempts=1)
+        await tts.aclose()
+
+
+async def test_caller_speech_retries_a_stalled_tts(monkeypatch) -> None:
+    # Each caller attempt is up to 2 HTTP requests (AuraTTS retries once), so 4
+    # stalls fail attempts 1 and 2, and attempt 3 succeeds.
+    waits: list[float] = []
+
+    async def record(d: float) -> None:
+        waits.append(d)
+
+    server = SlowThenOK(stall=4)
+    async with server as url:
+        tts = slow_tts(url, monkeypatch)
+        audio = await caller_speech(tts, "hello", "en", attempts=4, backoff_s=0.5, sleep=record)
+        await tts.aclose()
+    assert audio == b"\x7f" * 800
+    assert waits == [0.5, 1.0]  # exponential backoff between attempts
+    assert server.requests == 5
+
+
+async def test_caller_speech_gives_up_and_skips_permanent_errors() -> None:
+    class Broken:
+        def __init__(self, exc: Exception) -> None:
+            self.exc, self.calls = exc, 0
+
+        async def synthesize(self, text: str, language: str = "en"):
+            self.calls += 1
+            raise self.exc
+            yield b""  # makes this an async generator
+
+    flaky = Broken(httpx.ReadError("connection dropped"))
+    with pytest.raises(httpx.ReadError):
+        await caller_speech(flaky, "hi", "en", attempts=3, sleep=no_sleep)
+    assert flaky.calls == 3
+
+    request = httpx.Request("POST", "https://api.deepgram.com/v1/speak")
+    bad_key = Broken(httpx.HTTPStatusError("401", request=request, response=httpx.Response(401, request=request)))
+    with pytest.raises(httpx.HTTPStatusError):
+        await caller_speech(bad_key, "hi", "en", attempts=3, sleep=no_sleep)
+    assert bad_key.calls == 1  # a wrong API key is not worth retrying
+
+
+def test_is_transient() -> None:
+    request = httpx.Request("POST", "https://x")
+    def status(code: int) -> httpx.HTTPStatusError:
+        return httpx.HTTPStatusError(str(code), request=request, response=httpx.Response(code, request=request))
+    assert is_transient(httpx.ReadTimeout("t")) and is_transient(httpx.ConnectError("c"))
+    assert is_transient(status(429)) and is_transient(status(503))
+    assert not is_transient(status(400)) and not is_transient(ValueError("x"))

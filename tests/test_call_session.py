@@ -249,6 +249,24 @@ async def test_action_runs_immediately_when_nothing_to_play(repo: Repo, tmp_path
     await h.hang_up()
 
 
+async def test_agent_recovers_after_tts_timeout(repo: Repo, tmp_path: Path) -> None:
+    # Regression for the Nov 5 2026 eval: the greeting's TTS request timed out,
+    # and the agent stayed silent for the rest of the call. A failed sentence must
+    # not leave the call stuck "speaking"; the next caller turn gets a real answer.
+    h = Harness(repo, tmp_path, [text_chunks("Great, what food do you have today? ")], tts=FakeTTS(fail_first=1))
+    await h.start()
+    await h.reply_done()
+    assert h.session.awaiting_mark is None  # nothing played, so nothing to wait for
+    assert "media" not in h.kinds()
+
+    await h.caller_says("I want to donate some bagels")
+    await until(lambda: h.session.turn_index == 1)
+    await h.reply_done()
+    assert "media" in h.kinds() and h.marks(), "the agent never spoke after the TTS timeout"
+    assert ("Great, what food do you have today?", "en") in h.tts.requests
+    await h.hang_up()
+
+
 async def test_vad_end_sends_finalize_and_forced_final_starts_turn(repo: Repo, tmp_path: Path) -> None:
     from hungercue.stt.deepgram import Transcript
     h = Harness(repo, tmp_path, [text_chunks("Sure. ")])

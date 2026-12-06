@@ -104,13 +104,17 @@ class FakeSTT:
 
 
 class FakeTTS:
-    def __init__(self, delay: float = 0.0, chunks_per_text: int = 2) -> None:
+    def __init__(self, delay: float = 0.0, chunks_per_text: int = 2, fail_first: int = 0) -> None:
         self.requests: list[tuple[str, str]] = []
         self.delay = delay
         self.chunks_per_text = chunks_per_text
+        self.fail_first = fail_first  # the first N requests time out, like a stalled Deepgram
 
     async def synthesize(self, text: str, language: str = "en"):
         self.requests.append((text, language))
+        if len(self.requests) <= self.fail_first:
+            import httpx
+            raise httpx.ReadTimeout("no response from TTS")
         for _ in range(self.chunks_per_text):
             if self.delay:
                 await asyncio.sleep(self.delay)
