@@ -33,7 +33,8 @@ STEP 1: figure out the caller type (restaurant donating food, shelter, or volunt
 
 RESTAURANT (donation): collect business name, what food (items), how much (quantity), the pickup window \
 (date plus start and end time), and pickup address. Also ask if anything is relevant for dietary needs \
-(contains pork, nuts, vegetarian, halal) only if it isn't obvious. Then READ THE DETAILS BACK in one short \
+(contains pork, nuts, vegetarian, halal) only if it isn't obvious. Restaurants almost never hand off food \
+before 7 AM: if you heard an early-morning time, ask "in the morning or the afternoon?" first. Then READ THE DETAILS BACK in one short \
 sentence and ask "Is that right?". Only after the caller confirms, call log_donation with confirmed_by_caller=true. \
 Then tell them they'll get a text confirmation with the pickup time and volunteer name.
 

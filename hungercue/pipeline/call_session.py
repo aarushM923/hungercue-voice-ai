@@ -23,6 +23,7 @@ so audio reaches the caller long before the full reply exists.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 import contextlib
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
@@ -102,6 +103,9 @@ class Services:
     on_call_end: Callable[[CallSummary], Awaitable[None]] | None = None
     # Background caller-type guess (see llm/classify.py); None = rely on the saving tools only.
     classifier: Callable[[list[str]], Awaitable[tuple[str, Any]]] | None = None
+    # Local wall-clock time. None = the real time. The eval sets a fixed morning time
+    # so "today, 3 to 5 PM" is still in the future whatever hour the eval runs.
+    clock: Callable[[], datetime] | None = None
 
 
 @dataclass
@@ -191,6 +195,10 @@ class CallSession:
     def now(self) -> float:
         return self.loop.time()
 
+    def wall_clock(self) -> datetime:
+        """Local date and time, as the caller would read it off a clock."""
+        return self.s.clock() if self.s.clock is not None else now_local(self.cfg.timezone)
+
     # ------------------------------------------------------------------ call start
 
     async def on_start(self, ev: ts.StartEvent) -> None:
@@ -202,7 +210,7 @@ class CallSession:
 
         self.state = CallState(call_sid=ev.call_sid, from_number=phone, caller_type=profile.kind)
         greet = greeting(profile, "en")
-        system = build_system_prompt(now_local(self.cfg.timezone), profile, "en", phone)
+        system = build_system_prompt(self.wall_clock(), profile, "en", phone)
         self.profile = profile
         self.state.messages = [{"role": "system", "content": system}, {"role": "assistant", "content": greet}]
         self.ctx = ToolContext(
@@ -211,6 +219,7 @@ class CallSession:
             geocode=self.s.geocode,
             on_donation=self.s.on_donation,
             on_directory_update=self.s.on_directory_update,
+            now=self.wall_clock,
         )
         self.agent = Agent(self.s.llm_client, self.cfg.llm_model, self.ctx)
         await self.s.store.save(self.state)
@@ -333,6 +342,12 @@ class CallSession:
         if self.current_timer is not None:
             self.current_timer.interrupted = True
         if self.ctx is not None:
+            if self.ctx.pending_action and self.ctx.outcome_before_action is not None:
+                # The transfer or voicemail is called off, so the call record mustn't say it
+                # happened. Live test call 4 (Dec 7 2026) was saved as "transferred" this way.
+                self.state.outcome = self.ctx.outcome_before_action
+                self.ctx.outcome_before_action = None
+                self._background(self.s.repo.update_call(self.state.call_sid, outcome=self.state.outcome or "no_action"))
             self.ctx.pending_action = ""  # caller has more to say; don't hang up or transfer yet
         # Stop the audio FIRST: no more chunks from the reply, and Twilio drops what
         # it has queued. The reply's bookkeeping (database writes) can finish after.
@@ -552,7 +567,7 @@ class CallSession:
             return  # a lone "sí" or "okay" isn't enough to switch mid-call
         self.state.language = lang
         self.state.messages[0]["content"] = build_system_prompt(
-            now_local(self.cfg.timezone), self.profile, lang, self.state.from_number
+            self.wall_clock(), self.profile, lang, self.state.from_number
         )
 
     # ------------------------------------------------------------------ outbound speech

@@ -1,6 +1,7 @@
 """End-to-end tests of one call through CallSession, with every external service faked."""
 
 import asyncio
+from datetime import datetime
 import json
 import wave
 from pathlib import Path
@@ -16,6 +17,10 @@ from hungercue.stt.deepgram import STTStalled
 from tests.fakes import (
     LOUD, QUIET, FakeActions, FakeOpenAI, FakeSTT, FakeTTS, loudness_vad, text_chunks, tool_chunks, until,
 )
+
+# Tests run "on" Nov 3 2026 at 10 AM, so their Nov 4 pickups are in the future.
+TEST_NOW = datetime(2026, 11, 3, 10, 0)
+
 
 
 class Harness:
@@ -42,7 +47,7 @@ class Harness:
             self.summaries.append(s)
 
         self.services = Services(cfg, repo, self.store, self.llm, self.tts, stt_factory, loudness_vad,
-                                 actions=self.actions, on_call_end=on_end)
+                                 actions=self.actions, on_call_end=on_end, clock=lambda: TEST_NOW)
 
     async def start(self, phone: str = "+12125550100") -> None:
         async def send(msg: str) -> None:
@@ -491,3 +496,24 @@ async def test_agent_is_busy_from_the_moment_a_turn_starts(repo: Repo, tmp_path:
     await h.hang_up()
     call = await repo.get_call("CA1")
     assert [t["role"] for t in call.transcript][-2:] == ["caller", "agent"]  # order kept
+
+
+async def test_talking_over_a_transfer_cancels_it_and_the_record_says_so(repo: Repo, tmp_path: Path) -> None:
+    # Live test call 4 (Dec 7 2026): the caller talked over "Connecting you with a
+    # coordinator now", so the transfer was called off and the call went on, but the
+    # call was still saved as "transferred".
+    long_reply = "".join(f"Connecting you with a coordinator now, part {i}. " for i in range(20))
+    h = Harness(repo, tmp_path, [tool_chunks("transfer_to_human", {"reason": "caller upset"}),
+                                 text_chunks(long_reply), text_chunks("Sure, what do you need? ")],
+                tts=FakeTTS(delay=0.02), coordinator_phone="+12125550199")
+    await h.start()
+    await h.play_out()
+    await h.caller_says("you are so bad")
+    await until(lambda: h.session.ctx.pending_action == "transferred")
+    await until(lambda: h.kinds().count("media") >= 4)  # agent is mid-sentence
+    h.audio(LOUD, 10)  # caller talks over it
+    await until(lambda: "clear" in h.kinds())
+    assert h.session.ctx.pending_action == "" and h.session.state.outcome != "transferred"
+    await h.hang_up()
+    assert h.actions.log == []  # nobody was dialled
+    assert (await repo.get_call("CA1")).outcome != "transferred"

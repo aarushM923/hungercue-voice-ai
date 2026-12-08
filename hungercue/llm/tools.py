@@ -24,7 +24,7 @@ from hungercue.db.repo import Repo
 from hungercue.matching.geo import canonical_neighborhood
 from hungercue.phone import normalize_phone
 from hungercue.state.session_store import CallState
-from hungercue.timeutil import parse_hhmm
+from hungercue.timeutil import now_local, parse_hhmm
 
 log = logging.getLogger(__name__)
 
@@ -112,7 +112,12 @@ class ToolContext:
     on_directory_update: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
     # Set by transfer/voicemail/end tools; the call orchestrator acts on it after speaking.
     pending_action: str = ""
+    # The call's outcome before transfer_to_human / take_voicemail changed it; put back
+    # if the caller talks over the agent and the transfer never happens. None = unset.
+    outcome_before_action: str | None = None
     calls: list[str] = field(default_factory=list)  # tool names called, for eval metrics
+    # Current local time. None = real time; the call session passes its own clock.
+    now: Callable[[], datetime] | None = None
 
 
 def _clean(args: dict[str, Any]) -> dict[str, Any]:
@@ -154,6 +159,15 @@ async def log_donation(ctx: ToolContext, **a: Any) -> dict[str, Any]:
     start, end = day.replace(hour=sh, minute=sm), day.replace(hour=eh, minute=em)
     if end <= start:
         return {"ok": False, "error": "Pickup end time must be after the start time. Ask the caller to clarify."}
+    now = ctx.now() if ctx.now is not None else now_local()
+    if end <= now:
+        # Found on a live test call (Dec 7 2026, 9:15 PM): "between four and six" was
+        # booked for 4 to 6 PM that same day, a window that had already passed, so no
+        # volunteer could ever be matched. The model is told the current time but
+        # doesn't reliably compare against it, so the check is here, in code.
+        return {"ok": False, "error": f"NOT SAVED. That pickup window has already ended (it is now "
+                                      f"{now:%H:%M} on {now:%Y-%m-%d}). Ask whether they mean tomorrow or a "
+                                      "later time today, read the details back, then call log_donation again."}
     if not a.get("address"):
         return {"ok": False, "error": "Need the pickup address."}
 
@@ -243,6 +257,7 @@ async def update_volunteer(ctx: ToolContext, **a: Any) -> dict[str, Any]:
 
 async def _set_action(ctx: ToolContext, action: str, reason: str) -> dict[str, Any]:
     ctx.pending_action = action
+    ctx.outcome_before_action = ctx.state.outcome
     if action != "end_call":
         ctx.state.outcome = action
         await ctx.repo.update_call(ctx.state.call_sid, outcome=action)

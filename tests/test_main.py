@@ -1,6 +1,7 @@
 """Tests for the FastAPI entry points and app wiring."""
 
 import base64
+from datetime import datetime
 import json
 from pathlib import Path
 
@@ -73,7 +74,7 @@ def test_media_runs_real_call_session_with_services(tmp_path: Path) -> None:
     async def builder(s: Settings):
         c = await build_container(s)
         c.call_services = Services(s, c.repo, c.store, FakeOpenAI([text_chunks("Hi. ")]), FakeTTS(),
-                                   FakeSTT, loudness_vad)
+                                   FakeSTT, loudness_vad, clock=lambda: datetime(2026, 11, 3, 10, 0))
         return c
 
     with TestClient(create_app(cfg, builder)) as client:

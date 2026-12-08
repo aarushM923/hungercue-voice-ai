@@ -1,12 +1,18 @@
 """Agent loop tests with a scripted fake OpenAI client."""
 
 import asyncio
+from datetime import datetime
 
 from hungercue.db.repo import Repo
 from hungercue.llm.agent import Agent, SentenceChunker, Usage
 from hungercue.llm.tools import ToolContext
 from hungercue.state.session_store import CallState
 from tests.fakes import FakeOpenAI, text_chunks, tool_chunks, usage_chunk
+
+# Tests run "on" Nov 3 2026 at 10 AM, so their Nov 4 pickups are in the future.
+TEST_NOW = datetime(2026, 11, 3, 10, 0)
+
+
 
 DONATION = {
     "business_name": "Bagel Shop", "contact_name": None, "items": "bagels", "quantity": "3 bags",
@@ -16,7 +22,7 @@ DONATION = {
 
 
 def ctx_for(repo: Repo) -> ToolContext:
-    return ToolContext(repo=repo, state=CallState(call_sid="CA1", from_number="+12125550100"))
+    return ToolContext(repo=repo, state=CallState(call_sid="CA1", from_number="+12125550100"), now=lambda: TEST_NOW)
 
 
 def test_chunker_first_clause_then_sentences() -> None:

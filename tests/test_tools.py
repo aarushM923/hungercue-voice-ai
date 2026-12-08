@@ -1,10 +1,16 @@
 """Tool handler tests against a temporary database."""
 
 import json
+from datetime import datetime
 
 from hungercue.db.repo import Repo
 from hungercue.llm.tools import TOOL_SCHEMAS, ToolContext, run_tool
 from hungercue.state.session_store import CallState
+
+# Tests run "on" Nov 3 2026 at 10 AM, so their Nov 4 pickups are in the future.
+TEST_NOW = datetime(2026, 11, 3, 10, 0)
+
+
 
 BASE = {
     "business_name": "Deli", "contact_name": "Sam", "items": "soup", "quantity": "2 pots", "servings_estimate": 30,
@@ -14,6 +20,7 @@ BASE = {
 
 
 def ctx_for(repo: Repo, phone: str = "+12125550100", **kw) -> ToolContext:
+    kw.setdefault("now", lambda: TEST_NOW)
     return ToolContext(repo=repo, state=CallState(call_sid="CA1", from_number=phone), **kw)
 
 
@@ -116,3 +123,14 @@ async def test_actions_and_errors(repo: Repo) -> None:
     assert "unknown tool" in (await call(ctx, "nope", {}))["error"]
     assert "internal error" in (await call(ctx, "transfer_to_human", {"wrong_arg": 1}))["error"]
     assert ctx.calls == ["transfer_to_human", "end_call", "nope", "transfer_to_human"]
+
+
+async def test_pickup_window_that_already_ended_is_not_saved(repo: Repo) -> None:
+    # Live test call 1 (Dec 7 2026, 9:15 PM): "between four and six" was booked for
+    # 4 to 6 PM the same day, already over, so it could never be matched.
+    evening = datetime(2026, 11, 4, 21, 15)
+    ctx = ctx_for(repo, now=lambda: evening)
+    r = await call(ctx, "log_donation", BASE)  # Nov 4, 15:00 to 16:00
+    assert not r["ok"] and r["error"].startswith("NOT SAVED") and "already ended" in r["error"]
+    assert "21:15" in r["error"]  # the model is told the time, so it can ask "tomorrow?"
+    assert (await call(ctx, "log_donation", {**BASE, "pickup_date": "2026-11-05"}))["ok"]

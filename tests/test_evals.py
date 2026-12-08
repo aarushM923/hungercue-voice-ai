@@ -187,7 +187,8 @@ async def test_harness_runs_a_full_call_and_scores_it(repo: Repo, tmp_path: Path
     agent_tts = FakeTTS(chunks_per_text=100)  # 100 x 20 ms = 2 s per sentence, longer than the 1.2 s interrupt point
 
     def services(actions):
-        return Services(cfg, repo, store, agent, agent_tts, lambda: stt, loudness_vad, actions=actions)
+        return Services(cfg, repo, store, agent, agent_tts, lambda: stt, loudness_vad, actions=actions,
+                        clock=lambda: CALL_DATE)
 
     async def hear(text, utt) -> None:  # "transcribe" each caller utterance once it's fully sent
         await utt.ended.wait()

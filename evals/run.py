@@ -187,6 +187,11 @@ async def main(args: argparse.Namespace) -> int:
     call_settings = settings.model_copy(update={"recordings_dir": str(raw / "recordings")})
     classifier = make_classifier(openai, settings.llm_model)
 
+    # Every simulated call happens at 9:00 AM on the run date. Scenarios book pickups
+    # for "today" between 1 and 8 PM; the agent now refuses windows that have already
+    # ended, so a run started in the evening would otherwise fail those calls.
+    sim_morning = now_local(settings.timezone).replace(hour=9, minute=0, second=0, microsecond=0)
+
     def services_factory(actions: EvalActions) -> Services:
         return Services(
             settings=call_settings, repo=repo, store=store, llm_client=openai, tts=agent_tts,
@@ -196,6 +201,7 @@ async def main(args: argparse.Namespace) -> int:
                                              min_silence_ms=settings.vad_min_silence_ms),
             actions=actions,
             classifier=classifier,
+            clock=lambda: sim_morning,
         )
 
     scenarios = pick(args.suite, args.only)
@@ -212,8 +218,8 @@ async def main(args: argparse.Namespace) -> int:
     async def attempt(s) -> dict:
         """Run one call with the watchdog. Always returns a result, never raises."""
         caller_tts = AuraTTS(settings.deepgram_api_key, s.conditions.voice, s.conditions.voice, client=caller_http)
-        brain = LLMCaller(caller_openai, settings.llm_model, s, now_local(settings.timezone))
-        call_date = now_local(settings.timezone)
+        brain = LLMCaller(caller_openai, settings.llm_model, s, sim_morning)
+        call_date = sim_morning
         task = asyncio.create_task(run_scenario(s, services_factory, brain, caller_tts, repo, call_date))
         # Watchdog: one stuck call must not hold up (or lose) the other 99.
         await asyncio.wait({task}, timeout=CALL_WATCHDOG_S)
