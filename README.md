@@ -5,10 +5,29 @@ to the agent like they would to a dispatcher, and the call ends with a booked
 pickup matched to a shelter and a volunteer, confirmed by text. Shelters and
 volunteers call the same number to update their capacity and availability.
 
-> **Status:** built and tested end to end in simulation: 228 automated tests (CI green) and a
+> **Status:** built and tested end to end in simulation: 229 automated tests (CI green) and a
 > 100-call evaluation through the real speech and language services (results below), plus five live
 > test calls from real phones on Dec 7 2026. Texting is built but **switched off until Twilio toll-free verification is
 > approved**; texts are logged as "pending verification" until then.
+
+## The app
+
+Restaurants, shelters and volunteers can also use HungerCue from their phones at `/app`, instead of calling. It does the same jobs as the phone line and uses the same matching. These screens are from a local run with made-up data: a bakery posts bread, the matching picks a shelter and asks a volunteer, the volunteer says yes, and everyone sees the same pickup.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/1-start.jpg" width="200" alt="Start screen: pick restaurant, shelter or volunteer"><br><sub><b>Start</b>: pick your role</sub></td>
+    <td align="center"><img src="docs/screenshots/2-new-donation.jpg" width="200" alt="Restaurant posting a donation of bagels and bread"><br><sub><b>Restaurant</b>: post food</sub></td>
+    <td align="center"><img src="docs/screenshots/3-restaurant-home.jpg" width="200" alt="Restaurant home showing the donation with a volunteer confirmed"><br><sub><b>Restaurant</b>: track it</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/4-volunteer-offer.jpg" width="200" alt="Volunteer being offered the pickup, with yes and not now buttons"><br><sub><b>Volunteer</b>: take the pickup</sub></td>
+    <td align="center"><img src="docs/screenshots/5-shelter-home.jpg" width="200" alt="Shelter home showing capacity, needs and the delivery coming"><br><sub><b>Shelter</b>: see what's coming</sub></td>
+    <td></td>
+  </tr>
+</table>
+
+To try it yourself, see [Running it locally](#running-it-locally) and open http://127.0.0.1:8000/app. More detail in [Phone web app](#phone-web-app).
 
 ## How a call works
 
@@ -153,6 +172,7 @@ How sign-in is kept safe, using only Python's standard library (`hungercue/app/s
 
 - Passwords are stored as salted scrypt hashes, never as text. scrypt is slow and memory-hungry on purpose, so a stolen database can't be cracked quickly.
 - The sign-in cookie is the account id plus a time, signed with HMAC and `SECRET_KEY`, so it can't be forged or edited. It's HttpOnly (page scripts can't read it), SameSite=Lax, Secure over https, and expires after 30 days.
+- A cookie issued before its account was created is refused. Account numbers can be reused after an account is deleted, and an old cookie must not open someone else's new account.
 - Every form carries a token derived from the visitor's own cookie, and must come from our own pages (Origin check), so other websites can't submit forms as a signed-in user (CSRF).
 - Sign-in is limited to 10 tries per 15 minutes per connection and per phone number. A wrong number and a wrong password get the same message and take the same time, so the page can't be used to find out who has an account.
 - Anyone could type someone else's phone number into the sign-up form. So if that number already has records (from a phone call), the account waits until a coordinator approves it on the dashboard. A new number has nothing to see and starts straight away. Once texting is approved, sign-up can send a one-time code instead.
