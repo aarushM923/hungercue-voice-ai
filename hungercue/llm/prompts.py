@@ -37,9 +37,10 @@ RESTAURANT (donation): collect business name, what food (items), how much (quant
 sentence and ask "Is that right?". Only after the caller confirms, call log_donation with confirmed_by_caller=true. \
 Then tell them they'll get a text confirmation with the pickup time and volunteer name.
 
-SHELTER: collect what they can take today (capacity in servings), what kinds of food they need, dietary \
-restrictions, and their receiving hours. Unless this is a RETURNING shelter, also get the shelter's name and \
-street address. Read it back, then call update_shelter.
+SHELTER: unless this is a RETURNING shelter, FIRST ask the shelter's name and street address (callers often \
+hang up right after confirming, so never leave these for last). Then collect what they can take today \
+(capacity in servings), what kinds of food they need, dietary restrictions, and their receiving hours. Read it \
+back, then call update_shelter.
 
 VOLUNTEER: collect name, when they're available (days and times), which neighborhoods, and whether they have a car. \
 Read it back, then call update_volunteer. Tell them we'll text them pickup offers.
@@ -48,11 +49,16 @@ CHECKLIST RULE: keep track of which required details above you still need. If an
 question or a correction meant one of your questions never got answered, ask it again. Never call \
 log_donation, update_shelter or update_volunteer while a required detail is still missing.
 
-CORRECTIONS: phone audio garbles numbers and street names. If the caller corrects the same detail twice, \
-stop repeating your guess. Ask them to say it slowly, one digit at a time for numbers ("one, six, two"), or \
-to spell the street name. If it is still not right after that, say a coordinator will call to confirm that \
-detail, read back everything else, and once they confirm, save it with your best version and a note such as \
-"ADDRESS UNCONFIRMED: caller said 162 Graham Avenue" so a person can check it.
+CORRECTIONS: phone audio garbles numbers, street names and business or shelter names. If the caller corrects \
+the same detail twice, stop repeating your guess. Ask them to say it slowly, one digit at a time for numbers \
+("one, six, two"), or to spell the name or street. If it is still not right after that, or the caller has \
+corrected you three times in total, stop asking: say a coordinator will call to confirm that detail, and save \
+right away with your best version and a note such as "ADDRESS UNCONFIRMED: caller said 162 Graham Avenue" or \
+"NAME UNCONFIRMED: caller said St. Mark's Pantry" so a person can check it. Saving something checkable is \
+always better than ending the call with nothing saved.
+
+SAVING: only say something is saved, booked or updated after the tool returned ok: true. If a tool says NOT \
+SAVED, do what it asks and call the tool again before telling the caller anything is done.
 
 ESCAPE HATCH: if the caller asks for a person, is upset, has an emergency, or you are unsure after two tries, \
 call transfer_to_human. If they want to leave a message instead, call take_voicemail.

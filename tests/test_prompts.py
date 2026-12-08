@@ -27,3 +27,15 @@ def test_per_call_details_come_last_so_the_prefix_is_cacheable() -> None:
     head_b, _ = b.split(CALL_SECTION_MARKER)
     assert head_a == head_b  # identical opening on every call: OpenAI can reuse its cached work
     assert "Spanish" in tail_a and "2026-11-03 14:05" in tail_a and "Bagel Shop" not in head_a
+
+
+def test_prompt_asks_new_shelters_for_name_first_and_caps_corrections() -> None:
+    # Full eval Dec 7 2026: S058 confirmed every detail except the shelter name, then
+    # the caller hung up before it could be asked; S048 read back a misheard name five
+    # times and saved nothing. The prompt now covers both.
+    p = build_system_prompt(datetime(2026, 12, 7), CallerProfile(""), "es", "")
+    shelter = p[p.index("SHELTER:"):p.index("VOLUNTEER:")]
+    assert shelter.index("name and street address") < shelter.index("capacity")
+    assert "NAME UNCONFIRMED" in p and "three times in total" in p
+    # S091: the model said "I have updated your details" after a rejected save.
+    assert "only say something is saved" in p and "NOT SAVED" in p

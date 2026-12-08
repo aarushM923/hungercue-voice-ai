@@ -77,6 +77,7 @@ async def test_new_restaurant_must_give_its_name(repo: Repo) -> None:
     ctx = ctx_for(repo, "+12125550144")
     r = await call(ctx, "log_donation", {**BASE, "business_name": ""})
     assert not r["ok"] and "name" in r["error"]
+    assert r["error"].startswith("NOT SAVED") and "call log_donation again" in r["error"]  # S091, Dec 7 2026
     await repo.upsert_restaurant("+12125550144", name="Sunrise Bagels")
     assert (await call(ctx, "log_donation", {**BASE, "business_name": ""}))["ok"]  # name already on file
 
@@ -87,6 +88,7 @@ async def test_new_shelter_must_give_name_and_address(repo: Repo) -> None:
             "dietary_restrictions": [], "receiving_start": "10:00", "receiving_end": "18:00"}
     r = await call(ctx, "update_shelter", args)
     assert not r["ok"] and "street address" in r["error"] and "name" not in r["error"]
+    assert r["error"].startswith("NOT SAVED") and "call update_shelter again" in r["error"]
     assert await repo.shelter_by_phone("+12125550133") is None  # nothing half-saved
     assert (await call(ctx, "update_shelter", {**args, "address": "5 Elm St"}))["ok"]
     # Once on file, a later update doesn't need to repeat them.

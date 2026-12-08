@@ -163,7 +163,11 @@ async def log_donation(ctx: ToolContext, **a: Any) -> dict[str, Any]:
     # here for restaurants not on file yet (a returning one already has a name).
     known = await ctx.repo.restaurant_by_phone(phone) if phone else None
     if not a.get("business_name") and not (known and known.name):
-        return {"ok": False, "error": "Ask for the restaurant's name before saving."}
+        # Worded as a plain "NOT SAVED" on purpose: in the Dec 7 full eval (S091) the
+        # model got a softer rejection, asked the missing question, then told the
+        # caller "I have updated your details" without ever calling the tool again.
+        return {"ok": False, "error": "NOT SAVED. Ask for the restaurant's name, read the details back, "
+                                      "then call log_donation again."}
     pickup = await book_donation(
         ctx.repo,
         ctx.geocode,
@@ -203,7 +207,8 @@ async def update_shelter(ctx: ToolContext, **a: Any) -> dict[str, Any]:
     missing = [label for key, label in (("name", "the shelter's name"), ("address", "its street address"))
                if not a.get(key) and not (existing and getattr(existing, key))]
     if missing:
-        return {"ok": False, "error": f"New shelter: ask for {' and '.join(missing)} before saving."}
+        return {"ok": False, "error": f"NOT SAVED. New shelter: ask for {' and '.join(missing)}, read the details "
+                                      "back, then call update_shelter again."}
     lat, lon = await _geo(ctx, a.get("address"))
     fields = {**a, "needs": [n.lower() for n in a.get("needs") or []] or None,
               "dietary_restrictions": [d.lower() for d in a.get("dietary_restrictions") or []] or None,
