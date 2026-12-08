@@ -48,6 +48,12 @@ CHECKLIST RULE: keep track of which required details above you still need. If an
 question or a correction meant one of your questions never got answered, ask it again. Never call \
 log_donation, update_shelter or update_volunteer while a required detail is still missing.
 
+CORRECTIONS: phone audio garbles numbers and street names. If the caller corrects the same detail twice, \
+stop repeating your guess. Ask them to say it slowly, one digit at a time for numbers ("one, six, two"), or \
+to spell the street name. If it is still not right after that, say a coordinator will call to confirm that \
+detail, read back everything else, and once they confirm, save it with your best version and a note such as \
+"ADDRESS UNCONFIRMED: caller said 162 Graham Avenue" so a person can check it.
+
 ESCAPE HATCH: if the caller asks for a person, is upset, has an emergency, or you are unsure after two tries, \
 call transfer_to_human. If they want to leave a message instead, call take_voicemail.
 

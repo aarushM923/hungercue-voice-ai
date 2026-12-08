@@ -387,3 +387,84 @@ async def test_call_ends_even_if_stt_close_hangs(repo: Repo, tmp_path: Path, mon
     await h.reply_done()
     await h.hang_up()  # waits at most 3 s; used to wait forever
     assert (await repo.get_call("CA1")).ended_at is not None
+
+
+async def test_caller_pausing_mid_sentence_is_merged_into_one_turn(repo: Repo, tmp_path: Path) -> None:
+    # Regression for the Dec 5 2026 smoke run: 41% of replies were started at a
+    # mid-sentence pause and cancelled before any audio. The fragments used to reach
+    # the model as separate messages ("It's one sixty" / "two Graham Avenue").
+    h = Harness(repo, tmp_path, [text_chunks("Sorry, which number? "), text_chunks("Got it, 162 Graham Avenue. ")],
+                tts=FakeTTS(delay=0.3))  # slow TTS: the caller resumes before any audio goes out
+    await h.start()
+    await h.play_out()
+    await h.caller_says("It's one sixty")
+    await until(lambda: h.session.turn_index == 1)
+    h.audio(LOUD, 15)  # caller carries on talking before hearing anything
+    await until(lambda: h.session.false_starts == 1)
+    h.audio(QUIET, 15)
+    h.stt.say("two Graham Avenue")
+    await until(lambda: h.session.turn_index == 2)
+    await h.reply_done()
+
+    users = [m["content"] for m in h.session.state.messages if m["role"] == "user"]
+    assert users == ["It's one sixty two Graham Avenue"]
+    assert not any("[interrupted" in (m.get("content") or "") for m in h.session.state.messages)
+    assert "clear" not in h.kinds()  # nothing was playing, so nothing to clear
+    await h.hang_up()
+    call = await repo.get_call("CA1")
+    assert [t["text"] for t in call.transcript if t["role"] == "caller"] == ["It's one sixty two Graham Avenue"]
+
+
+async def test_turn_is_kept_if_a_tool_already_ran(repo: Repo, tmp_path: Path) -> None:
+    h = Harness(repo, tmp_path, [tool_chunks("set_caller_type", {"caller_type": "restaurant"}),
+                                 text_chunks("Great, what food do you have? "), text_chunks("Okay. ")],
+                tts=FakeTTS(delay=0.3))
+    await h.start()
+    await h.play_out()
+    await h.caller_says("I have food to donate")
+    await until(lambda: any(m["role"] == "tool" for m in h.session.state.messages))
+    h.audio(LOUD, 15)
+    await until(lambda: h.session.response_task is not None and h.session.response_task.done())
+    assert h.session.false_starts == 0
+    assert [m["content"] for m in h.session.state.messages if m["role"] == "user"] == ["I have food to donate"]
+    await h.hang_up()
+
+
+async def test_false_start_with_no_new_words_still_gets_an_answer(repo: Repo, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(call_session, "FALSE_START_WAIT_S", 0.2)
+    h = Harness(repo, tmp_path, [text_chunks("Sorry, which number? "), text_chunks("Which street is that on? ")],
+                tts=FakeTTS(delay=0.3))
+    await h.start()
+    await h.play_out()
+    await h.caller_says("It's one sixty two")
+    await until(lambda: h.session.turn_index == 1)
+    h.audio(LOUD, 15)  # a cough: sound, but Deepgram hears no words
+    await until(lambda: h.session.false_starts == 1)
+    h.audio(QUIET, 15)
+    await until(lambda: h.session.turn_index == 2)  # answered after the short wait
+    await h.reply_done()
+    assert [m["content"] for m in h.session.state.messages if m["role"] == "user"] == ["It's one sixty two"]
+    await h.hang_up()
+
+
+class ClosingSTT(FakeSTT):
+    """Deepgram closes the stream from its side (e.g. its 10 s no-audio timeout)."""
+
+    async def events(self):
+        raise ConnectionError("received 1011 (internal error)")
+        yield  # makes this an async generator
+
+
+async def test_stt_closed_by_deepgram_reconnects(repo: Repo, tmp_path: Path) -> None:
+    h = Harness(repo, tmp_path, [text_chunks("Great, what food? ")])
+    fresh = FakeSTT()
+    connections = iter([ClosingSTT(), fresh])
+    h.services.stt_factory = lambda: next(connections)
+    h.stt = fresh
+    await h.start()
+    await until(lambda: h.session.stt is fresh)
+    assert h.session.stt_reconnects == 1
+    await h.play_out()
+    await h.caller_says("I have bagels")
+    await until(lambda: h.session.turn_index == 1)
+    await h.hang_up()

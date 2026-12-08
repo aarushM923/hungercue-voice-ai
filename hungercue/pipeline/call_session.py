@@ -50,6 +50,7 @@ from hungercue.tts.aura import TTSClient
 log = logging.getLogger(__name__)
 
 MAX_STT_RECONNECTS = 1
+FALSE_START_WAIT_S = 1.0  # after a false start, how long to wait for new words before answering
 STT_START_TIMEOUT_S = 3.0
 STT_CLOSE_TIMEOUT_S = 3.0
 
@@ -137,6 +138,8 @@ class CallSession:
         self.agent: Agent | None = None
         self.stt: STTStream | None = None
         self.stt_task: asyncio.Task[None] | None = None
+        self.false_starts = 0  # replies taken back because the caller was still talking
+        self.awaiting_more_words = False
         self.stt_reconnects = 0  # fresh Deepgram connections opened after a mid-call failure
         self.response_task: asyncio.Task[None] | None = None
         self.awaiting_mark: str | None = None  # final mark of the last reply, not yet echoed
@@ -227,11 +230,12 @@ class CallSession:
     async def on_media(self, ev: ts.MediaEvent) -> None:
         self.recorder.add_inbound(ev.payload)
         if self.stt is not None:
+            stt = self.stt
             try:
-                await self.stt.send(ev.payload)
+                await stt.send(ev.payload)
             except Exception:
                 log.warning("STT send failed", exc_info=True)
-                await self._stt_lost()
+                await self._stt_lost(stt)
         processed_ms = self.vad.samples_seen * 1000 // SAMPLE_RATE
         for vad_event in self.vad.push_mulaw(ev.payload):
             processed_ms = self.vad.samples_seen * 1000 // SAMPLE_RATE
@@ -261,13 +265,14 @@ class CallSession:
         # Always sent, even if nothing is pending: for a short "yes" Deepgram may not
         # have sent an interim result yet, and Finalize costs nothing when there's nothing to flush.
         if self.stt is not None:
+            stt = self.stt
             try:
-                await self.stt.finalize()
+                await stt.finalize()
             except Exception:
                 log.warning("STT finalize failed", exc_info=True)
-                await self._stt_lost()
+                await self._stt_lost(stt)
 
-    async def _stt_lost(self) -> None:
+    async def _stt_lost(self, failed: STTStream) -> None:
         """Speech-to-text broke mid-call (e.g. Deepgram stopped accepting audio).
 
         Try one fresh connection: the caller may lose a few words but the call
@@ -275,6 +280,8 @@ class CallSession:
         never left talking to silence. Before this existed a stalled Deepgram
         connection froze the whole call (Dec 5 2026 smoke eval, call S082).
         """
+        if self.stt is not failed:
+            return  # this failure was already handled (e.g. by the reader and the sender both)
         old, self.stt = self.stt, None
         if self.stt_task is not None:
             self.stt_task.cancel()  # its connection is gone; the new one gets a new reader
@@ -314,17 +321,55 @@ class CallSession:
         return responding or self.awaiting_mark is not None
 
     async def barge_in(self, caller_started: float) -> None:
+        # Had any of this reply's audio gone out yet? If not, the caller never heard
+        # us start: they just paused mid-sentence and carried on (a "false start").
+        false_start = self.current_timer is not None and self.current_timer.t_first_audio is None
         if self.current_timer is not None:
             self.current_timer.interrupted = True
         if self.ctx is not None:
             self.ctx.pending_action = ""  # caller has more to say; don't hang up or transfer yet
         await self._cancel_response()
+        if false_start and await self._undo_unheard_turn():
+            # Nothing reached Twilio, so there is nothing to clear and, from the
+            # caller's side, no interruption happened at all.
+            self.sentence_marks = []
+            return
         await self.send(ts.clear_message(self.stream_sid))
         self.metrics.barge_ins.append(BargeIn(caller_started, self.now()))
         self.recorder.clear()
         self.awaiting_mark = None
         await self._note_what_was_heard()
         log.info("barge-in on %s", self.state.call_sid)
+
+    async def _undo_unheard_turn(self) -> bool:
+        """Take back a turn the caller never heard, so their words stay together.
+
+        We start replying after 224 ms of silence, which keeps answers fast but
+        fires during ordinary mid-sentence pauses ("It's one sixty... two Graham
+        Avenue"). In the Dec 5 2026 smoke run 41% of agent replies were cancelled
+        this way before saying a word. Without this, the model's history fills with
+        caller fragments and empty "[interrupted]" replies, which garbled details.
+
+        So the unheard reply and the caller's fragment are removed, and the fragment
+        goes back in front of whatever the caller says next: the model then sees one
+        message, exactly as the caller said it. Not done if a tool already ran during
+        the reply, because a tool may have saved something.
+        Returns True if the turn was undone.
+        """
+        msgs = self.state.messages
+        last_user = max((i for i, m in enumerate(msgs) if m["role"] == "user"), default=None)
+        if last_user is None:
+            return False
+        if any(m["role"] == "tool" or m.get("tool_calls") for m in msgs[last_user + 1:]):
+            return False
+        fragment = msgs[last_user]["content"]
+        del msgs[last_user:]
+        self.pending_parts.insert(0, fragment)
+        self.awaiting_more_words = True  # don't reply to the fragment alone; see maybe_trigger
+        self.false_starts += 1
+        await self.s.repo.drop_last_caller_line(self.state.call_sid)
+        log.info("false start on %s: caller kept talking, turn merged", self.state.call_sid)
+        return True
 
     async def _note_what_was_heard(self) -> None:
         """Tell the LLM how much of its last reply the caller actually heard.
@@ -361,10 +406,12 @@ class CallSession:
 
     async def _read_stt(self) -> None:
         assert self.stt is not None
+        stt = self.stt
         try:
-            async for t in self.stt.events():
+            async for t in stt.events():
                 if t.text and t.is_final:
                     self.pending_parts.append(t.text)
+                    self.awaiting_more_words = False
                     self.last_final_at = self.now()
                     self.has_interim = False
                     if t.language:
@@ -381,7 +428,12 @@ class CallSession:
         except asyncio.CancelledError:
             raise
         except Exception:
+            # e.g. Deepgram closed the stream from its side. Without a working stream
+            # the agent is deaf, so recover the same way as when a send fails. Run it
+            # as a separate task: _stt_lost cancels this reader task.
             log.warning("STT stream ended with error", exc_info=True)
+            if not self.finished:
+                self._background(self._stt_lost(stt))
 
     async def maybe_trigger(self, source: str) -> None:
         """Start the agent's turn if the caller has said something and has stopped.
@@ -402,8 +454,21 @@ class CallSession:
             return
         if source == "vad" and self.has_interim:
             return
+        if self.awaiting_more_words and source == "vad":
+            # Just after a false start, the only words waiting are the old fragment;
+            # what the caller went on to say isn't transcribed yet. Wait for it. If
+            # nothing comes (they only coughed), answer the fragment after a moment.
+            self._background(self._answer_fragment_later())
+            return
+        self.awaiting_more_words = False
         self.pending_parts = []
         await self.start_turn(text)
+
+    async def _answer_fragment_later(self) -> None:
+        await asyncio.sleep(FALSE_START_WAIT_S)
+        if self.awaiting_more_words and not self.vad.in_speech and not self.finished:
+            self.awaiting_more_words = False
+            await self.maybe_trigger(source="false_start_timeout")
 
     async def start_turn(self, text: str) -> None:
         assert self.agent is not None
@@ -418,6 +483,11 @@ class CallSession:
             t_trigger=self.now(),
         )
         self.speech_end_at = None
+        if self.pending_parts:
+            # The barge-in above undid an unheard turn and handed its words back:
+            # they come first, then what the caller just said.
+            text = " ".join([*self.pending_parts, text])
+            self.pending_parts = []
         self._update_language(text)
         self.state.messages.append({"role": "user", "content": text})
         await self.s.repo.add_transcript(self.state.call_sid, "caller", text)

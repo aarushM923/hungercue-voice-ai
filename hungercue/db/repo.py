@@ -208,6 +208,21 @@ class Repo:
             # Assign a *new* list: SQLAlchemy only notices JSON changes on reassignment.
             c.transcript = [*c.transcript, {"role": role, "text": text, "at": now_local().isoformat()}]
 
+    async def drop_last_caller_line(self, call_sid: str) -> None:
+        """Remove the caller's last transcript line and anything after it.
+
+        Used when the caller turned out not to be finished (see CallSession's
+        false-start handling): their words come back as part of one longer line.
+        """
+        async with self.db.session() as s:
+            c = await s.scalar(select(Call).where(Call.call_sid == call_sid))
+            if c is None:
+                return
+            lines = list(c.transcript)
+            last = max((i for i, line in enumerate(lines) if line["role"] == "caller"), default=None)
+            if last is not None:
+                c.transcript = lines[:last]
+
     async def update_call(self, call_sid: str, **fields: Any) -> None:
         async with self.db.session() as s:
             c = await s.scalar(select(Call).where(Call.call_sid == call_sid))

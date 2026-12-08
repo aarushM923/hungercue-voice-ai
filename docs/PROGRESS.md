@@ -22,13 +22,20 @@ Causes, and fixes:
 
 Acceptance: dry run `dry-20261205-191758`: 3/3 calls, **0 errors**, slot accuracy 94.7%, completion 100%, latency p50 975 ms / p95 2298 ms (caller side). 150 unit tests pass.
 
+### Public web page (Dec 5 2026)
+Owner asked for an app; agreed on a simple public page instead of a mobile app. `/` shows the number with tap to call and how each caller type uses it; restaurants can book online through the same booking and matching code as the phone agent. See README.
+
+### Phase 2: evals (in progress)
+- Smoke run 1 (Dec 5, `smoke-20261205-192256`): 19 of 20 calls finished, then the run **hung for two days** on call S082 and was killed; its results were only in memory and were lost. Cause: Deepgram stopped reading audio, every send to it then waited forever inside the call loop (the call froze right after the greeting), and the cleanup blocked on the same connection while `asyncio.wait_for` waited without limit for the cancelled session. Fixed in the product (send and close time limits, one reconnect, then a voicemail fallback) and in the harness (`settle()` with `asyncio.wait`, a per-call watchdog, results written to `results.jsonl` as each call finishes). Regression tests for each.
+- From that run's database: S034 (restaurant, cafe noise, mumbling) failed because the house number "162" was misheard many ways and the agent read back a wrong address ten times without changing approach.
+- Latency: the LLM's first token is the largest stage (about 530 ms median). Moved the per-call details to the end of the system prompt so OpenAI's prompt cache covers the shared instructions from the first turn of every call (measured 360 ms cached vs 514 ms uncached).
+
 ## Next
-- Phase 2: smoke eval (20 calls), fix the biggest failure pattern, up to 3 iterations, then the full 100. **Waiting on gate H3 (spend approval).**
-- Biggest known gap: latency. Median is about 1.0 s against an 800 ms target; the LLM's first token (about 520 ms) is the largest stage.
+- Phase 2: smoke run 2 is running; fix its biggest failure pattern, at most one more smoke run (budget), then the full 100.
+- Biggest known gap: latency. Median is about 1.0 s against an 800 ms target.
 
 ## Open questions
 - Twilio auth token in `.env` is invalid; needed before live calls (Phase 3).
-- Should there be a public web page or app as well as the phone line? `SPEC.md` has only the phone line and the coordinator dashboard.
 - Should `FINISH_SPEC.md` be committed? It mentions resume plans and the repo is public, so it is left untracked for now.
 
 ## Spend
@@ -37,7 +44,9 @@ Acceptance: dry run `dry-20261205-191758`: 3/3 calls, **0 errors**, slot accurac
 |---|---|---|
 | Nov 5 2026 | 5 dry runs (OpenAI + Deepgram) | $0.78 |
 | Dec 5 2026 | 2 dry runs | $0.49 |
-| **Eval total** | | **$1.27** of the $25 cap |
+| Dec 5 2026 | Smoke run 1 (19 calls done, then hung; results lost) | about $1.70 |
+| Dec 5 2026 | LLM latency measurement (7 requests) | under $0.01 |
+| **Eval total so far** | | **about $2.97** (owner approved up to $15 for Phase 2 on Dec 5) |
 | Before v2 | Twilio (reported by owner, about $30; breakdown not checked because the token is invalid) | about $30 |
 
 Measured eval cost is about $0.09 per call (agent $0.075 plus simulated caller $0.016): about $1.80 per smoke run and $9 per full run, more than the $3 estimate in `FINISH_SPEC.md`.
