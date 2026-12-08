@@ -82,9 +82,15 @@ Fixes from these calls (commit "Fix problems found on the first live test calls"
 
 The number's voice webhook still points at the tunnel. It was `https://hungercue-voice-ai.onrender.com/voice` before; restore it or leave it, owner's choice (the tunnel address stops working when the laptop session ends).
 
+### Phase 4: CI (Dec 7 2026)
+Repository secrets `OPENAI_API_KEY` and `DEEPGRAM_API_KEY` added by the owner. On pull request #1 both jobs passed: unit tests, and the 20-call smoke eval on GitHub's machines (slot accuracy 93.1%, completion 100%, latency median 967 ms), compared against `evals/baseline-smoke.json`.
+
+### Phase 5: merge (Dec 7 2026)
+Owner approved. Tagged the old Flask app as `v1-flask` (commit 273d28f), then merged pull request #1 into `main` (merge commit 957e97a). GitHub's default branch `main` now shows v2; `.venv` and `.env` are not tracked.
+
 ## Next
-- Phase 4: CI is green on every push. Add `OPENAI_API_KEY` and `DEEPGRAM_API_KEY` as repository secrets so the smoke eval runs on pull requests (baseline from the full run is committed).
-- Phase 5: pull request from `v2` to `main` once you approve.
+- Phase 6 (optional): host on Fly.io only when someone needs the number to work around the clock (owner's call, Dec 7: not yet).
+- Small prompt fixes from live calls 5 and 6: read volunteer details back before saving, and say when a neighbourhood is outside New York City.
 - Biggest known gap: latency. The LLM's first token (490 ms median) alone is over half the 800 ms budget.
 
 ## Open questions
