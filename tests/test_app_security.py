@@ -31,6 +31,7 @@ def test_session_cookie_round_trip_and_tampering() -> None:
     signer = SessionSigner("k" * 32, max_age_s=100, clock=lambda: t[0])
     token = signer.make(12)
     assert signer.read(token) == 12
+    assert signer.read_session(token) == (12, 1_000_000)  # the id and when the cookie was issued
     account_id, issued, sig = token.split(".")
     assert signer.read(f"13.{issued}.{sig}") is None  # someone else's id: signature no longer matches
     assert signer.read(f"{account_id}.{int(issued) + 50}.{sig}") is None  # pushing the issue date later

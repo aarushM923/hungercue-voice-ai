@@ -191,6 +191,26 @@ def test_rejected_account_cookie_stops_working(tmp_path: Path) -> None:
         assert c.get("/app/home", follow_redirects=False).headers["location"] == "/app/login"
 
 
+def test_old_cookie_cannot_open_a_new_account_with_the_same_number(tmp_path: Path) -> None:
+    # SQLite can hand a deleted account's number to the next new account. A
+    # cookie from the deleted account must not sign the browser in as the new one.
+    with client(tmp_path) as c:
+        signup(c, "2125550140", "restaurant", "First Kitchen")
+        assert c.get("/app/home").status_code == 200
+
+        async def replace_account(repo):
+            old = await repo.account_by_phone("+12125550140")
+            await repo.delete_account(old.id)
+            new = await repo.create_account("+12125550141", "restaurant", "Second Kitchen", "x", True)
+            # Pretend the new account was made a minute after the old cookie was issued.
+            await repo.update_account(new.id, created_at=now_local() + timedelta(minutes=1))
+            return old.id, new.id
+
+        old_id, new_id = run(c, replace_account)
+        assert old_id == new_id  # the number really was reused
+        assert c.get("/app/home", follow_redirects=False).headers["location"] == "/app/login"
+
+
 # ---------------------------------------------------------------- restaurant
 
 def test_restaurant_posts_a_donation(tmp_path: Path) -> None:

@@ -101,6 +101,15 @@ class SessionSigner:
 
     def read(self, token: str | None) -> int | None:
         """The account id inside a valid, unexpired cookie; None for anything else."""
+        session = self.read_session(token)
+        return session[0] if session else None
+
+    def read_session(self, token: str | None) -> tuple[int, int] | None:
+        """(account id, issued at in Unix seconds) from a valid, unexpired cookie; None otherwise.
+
+        The issue time lets the caller refuse a cookie that is older than the
+        account it names: account numbers can be reused after an account is
+        deleted, and an old cookie must not open the new account."""
         if not token:
             return None
         parts = token.split(".")
@@ -111,7 +120,7 @@ class SessionSigner:
             return None
         if self.clock() - int(issued) > self.max_age_s:
             return None  # expired: sign in again
-        return int(account_id)
+        return int(account_id), int(issued)
 
     def csrf_token(self, session_token: str) -> str:
         return self._sign(self._csrf_key, session_token)

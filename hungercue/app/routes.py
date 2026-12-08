@@ -38,6 +38,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -50,7 +51,7 @@ from hungercue.booking import book_donation, safe_geocode
 from hungercue.config import Settings
 from hungercue.db.models import AppAccount, Pickup
 from hungercue.phone import normalize_phone
-from hungercue.timeutil import now_local
+from hungercue.timeutil import DEFAULT_TZ, now_local
 from hungercue.web.donation_form import FOOD_TAGS, MAX_DAYS_AHEAD, RateLimiter, parse_donation
 from hungercue.web.routes import client_key, display_phone
 
@@ -146,12 +147,23 @@ def build_app_router(
     # ---------- sessions ----------
 
     async def current_account(request: Request) -> AppAccount | None:
-        account_id = enabled().read(request.cookies.get(COOKIE))
-        if account_id is None:
+        session = enabled().read_session(request.cookies.get(COOKIE))
+        if session is None:
             return None
+        account_id, issued = session
         # The account may have been removed (a coordinator rejected it) since
         # the cookie was issued; then the cookie is worthless.
-        return await container(request).repo.get_account(account_id)
+        account = await container(request).repo.get_account(account_id)
+        if account is None:
+            return None
+        # Account numbers can be reused once an account is deleted. A cookie
+        # issued before this account existed belonged to the old one, so refuse
+        # it. created_at is stored as New York wall-clock time, so attach the
+        # time zone before turning it into Unix seconds to compare.
+        created = account.created_at.replace(tzinfo=ZoneInfo(DEFAULT_TZ)).timestamp()
+        if issued < int(created):
+            return None
+        return account
 
     def signed_in_response(request: Request, account_id: int, to: str) -> Response:
         response = RedirectResponse(to, status_code=303)
