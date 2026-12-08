@@ -1,6 +1,7 @@
 """Tests for the eval suite itself: scenarios, audio, scoring, report, and a full offline harness run."""
 
 import asyncio
+import json
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -450,3 +451,17 @@ def test_report_counts_reruns() -> None:
     m = report.aggregate([first, rerun])
     assert m["rerun_after_outage"] == 1
     assert "Calls rerun because the internet dropped | 1" in report.to_markdown(m, [first, rerun], "t")
+
+
+def test_baselines_come_from_the_full_run(tmp_path: Path, monkeypatch) -> None:
+    from evals import baseline
+    from evals.scenarios import load
+
+    monkeypatch.setattr(baseline, "baseline_path", lambda suite: tmp_path / f"baseline-{suite}.json")
+    smoke_ids = {s.id for s in smoke_subset(load())}
+    results = [fake_result(s.id, [s.id in smoke_ids], [700]) for s in load()]  # only smoke calls succeed
+    (tmp_path / "results.json").write_text(json.dumps(results))
+    full, smoke = baseline.write_baselines(tmp_path)
+    assert full["calls"] == len(results) and smoke["calls"] == 20
+    assert smoke["slot_accuracy"] == 1.0  # exactly the 20 CI scenarios, nothing else
+    assert json.loads((tmp_path / "baseline-smoke.json").read_text())["calls"] == 20
