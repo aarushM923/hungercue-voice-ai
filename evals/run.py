@@ -8,6 +8,7 @@ Options:
   --concurrency N     calls in parallel (default 6; each call runs in real time)
   --check-baseline    exit with an error if results regress vs evals/baseline-<suite>.json (CI uses this)
   --write-baseline    save this run's metrics as the new baseline
+  --max-cost USD      stop starting new calls once the run has spent this much
 
 Needs OPENAI_API_KEY and DEEPGRAM_API_KEY in .env. Makes no phone calls and
 sends no texts; it only uses those two APIs.
@@ -44,6 +45,81 @@ from hungercue.tts.aura import AuraTTS
 EVAL_DIR = Path(__file__).parent
 # A call is cut off after 300 s and gets 25 s to shut down; past this, it's stuck.
 CALL_WATCHDOG_S = 360.0
+
+# --- Internet outages -------------------------------------------------------
+# Smoke run 3 was ruined when the home internet dropped: 16 of 20 calls failed
+# because api.openai.com could not even be looked up. That measures the Wi-Fi,
+# not the agent, and it wastes the eval budget. So a background check looks
+# up the API hosts every few seconds. New calls wait while it is failing, and a
+# call that overlapped an outage is run once more. Both attempts are kept on
+# disk, and the report says how many calls were rerun, so nothing is hidden.
+API_HOSTS = ("api.openai.com", "api.deepgram.com")
+NETWORK_POLL_S = 5.0
+NETWORK_MAX_WAIT_S = 1800.0  # give up on the run after 30 minutes offline
+
+
+async def hosts_resolve(hosts: tuple[str, ...] = API_HOSTS, timeout_s: float = 5.0) -> bool:
+    """True if every API host can be looked up (DNS) and reached (TCP connect on 443).
+
+    Smoke 3 failed at the lookup step. The connect step catches the case where a
+    cached DNS answer hides that the internet is actually gone.
+    """
+    try:
+        for host in hosts:
+            _, writer = await asyncio.wait_for(asyncio.open_connection(host, 443), timeout_s)
+            writer.close()  # we only wanted to know the connection could be made
+        return True
+    except (OSError, asyncio.TimeoutError):
+        return False
+
+
+class NetworkWatch:
+    """Polls the network in the background and counts failed checks.
+
+    A call reads `failures` when it starts and again when it ends; if the
+    count went up, the internet was down at some point during that call.
+    """
+
+    def __init__(self, check=hosts_resolve, poll_s: float = NETWORK_POLL_S) -> None:
+        self.check = check
+        self.poll_s = poll_s
+        self.failures = 0
+        self.up = asyncio.Event()  # set while the internet works; calls wait on it
+        self.up.set()
+        self._task: asyncio.Task | None = None
+
+    async def _loop(self) -> None:
+        while True:
+            if await self.check():
+                if not self.up.is_set():
+                    print("Internet is back: resuming calls", flush=True)
+                self.up.set()
+            else:
+                self.failures += 1
+                if self.up.is_set():
+                    print("Internet down: pausing new calls until it is back", flush=True)
+                self.up.clear()
+            await asyncio.sleep(self.poll_s)
+
+    def start(self) -> None:
+        self._task = asyncio.create_task(self._loop())
+
+    async def stop(self) -> None:
+        if self._task:
+            await settle(self._task, 0)
+
+    async def wait_until_up(self, max_wait_s: float = NETWORK_MAX_WAIT_S) -> bool:
+        """Wait (up to max_wait_s) for the internet. False means it never came back."""
+        try:
+            await asyncio.wait_for(self.up.wait(), max_wait_s)
+            return True
+        except asyncio.TimeoutError:
+            return False
+
+
+def result_cost(r: dict) -> float:
+    """What one finished call cost to run (agent plus simulated caller)."""
+    return float(r.get("agent_cost_usd") or 0.0) + float(r.get("eval_cost_usd") or 0.0)
 
 
 def baseline_path(suite: str) -> Path:
@@ -110,31 +186,66 @@ async def main(args: argparse.Namespace) -> int:
     results: list[dict] = []
 
     progress = out / "results.jsonl"  # one line per finished call, written as it finishes
+    outage_log = out / "outage_attempts.jsonl"  # first attempts of calls that were rerun
+    watch = NetworkWatch()
+    watch.start()
+    spent = 0.0  # running total, for --max-cost
+    skipped: list[str] = []
+
+    async def attempt(s) -> dict:
+        """Run one call with the watchdog. Always returns a result, never raises."""
+        caller_tts = AuraTTS(settings.deepgram_api_key, s.conditions.voice, s.conditions.voice, client=caller_http)
+        brain = LLMCaller(caller_openai, settings.llm_model, s, now_local(settings.timezone))
+        call_date = now_local(settings.timezone)
+        task = asyncio.create_task(run_scenario(s, services_factory, brain, caller_tts, repo, call_date))
+        # Watchdog: one stuck call must not hold up (or lose) the other 99.
+        await asyncio.wait({task}, timeout=CALL_WATCHDOG_S)
+        if not task.done():
+            await settle(task, 0)  # cancel it; settle() never waits long for that
+            r = await failed_result(s, repo, call_date, "watchdog: call stuck, abandoned")
+        elif task.cancelled() or task.exception() is not None:
+            err = "cancelled" if task.cancelled() else f"{type(task.exception()).__name__}: {task.exception()}"
+            r = await failed_result(s, repo, call_date, f"crashed: {err}")
+        else:
+            r = task.result()
+        return asdict(r)
 
     async def one(s) -> None:
+        nonlocal spent
         async with sem:
-            caller_tts = AuraTTS(settings.deepgram_api_key, s.conditions.voice, s.conditions.voice, client=caller_http)
-            brain = LLMCaller(caller_openai, settings.llm_model, s, now_local(settings.timezone))
-            call_date = now_local(settings.timezone)
-            task = asyncio.create_task(run_scenario(s, services_factory, brain, caller_tts, repo, call_date))
-            # Watchdog: one stuck call must not hold up (or lose) the other 99.
-            await asyncio.wait({task}, timeout=CALL_WATCHDOG_S)
-            if not task.done():
-                await settle(task, 0)  # cancel it; settle() never waits long for that
-                r = await failed_result(s, repo, call_date, "watchdog: call stuck, abandoned")
-            elif task.cancelled() or task.exception() is not None:
-                err = "cancelled" if task.cancelled() else f"{type(task.exception()).__name__}: {task.exception()}"
-                r = await failed_result(s, repo, call_date, f"crashed: {err}")
-            else:
-                r = task.result()
-            results.append(asdict(r))
+            if args.max_cost is not None and spent >= args.max_cost:
+                skipped.append(s.id)  # budget used up: don't start more calls
+                return
+            if not await watch.wait_until_up():
+                skipped.append(s.id)
+                return
+            before = watch.failures
+            r = await attempt(s)
+            spent += result_cost(r)
+            if watch.failures > before:
+                # The internet dropped during this call, so its result says nothing
+                # about the agent. Keep it on disk, wait for the network, run it again.
+                with outage_log.open("a") as f:
+                    f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
+                print(f"{s.id} overlapped an internet outage: running it again", flush=True)
+                if await watch.wait_until_up():
+                    r = await attempt(s)
+                    spent += result_cost(r)
+                    r["rerun_after_outage"] = True
+            results.append(r)
             with progress.open("a") as f:
-                f.write(json.dumps(asdict(r), ensure_ascii=False, default=str) + "\n")
-            ok = sum(f["ok"] for f in r.fields)
-            print(f"{s.id} {s.caller_type:<10} {s.language} slots {ok}/{len(r.fields)} "
-                  f"done={r.completed} v2v={r.client_v2v_ms[:3]} {r.error}", flush=True)
+                f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
+            ok = sum(f["ok"] for f in r["fields"])
+            print(f"{s.id} {s.caller_type:<10} {s.language} slots {ok}/{len(r['fields'])} "
+                  f"done={r['completed']} v2v={r['client_v2v_ms'][:3]} {r['error']} (spent ${spent:.2f})",
+                  flush=True)
 
-    await asyncio.gather(*(one(s) for s in scenarios))
+    try:
+        await asyncio.gather(*(one(s) for s in scenarios))
+    finally:
+        await watch.stop()
+    if skipped:
+        print(f"Not run (budget reached or internet never came back): {', '.join(skipped)}")
     await http.aclose()
     await caller_http.aclose()
     await db.close()
@@ -171,6 +282,8 @@ def cli() -> None:
     p.add_argument("--out", default="")
     p.add_argument("--check-baseline", action="store_true")
     p.add_argument("--write-baseline", action="store_true")
+    p.add_argument("--max-cost", type=float, default=None,
+                   help="stop starting new calls once this many dollars are spent")
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     sys.exit(asyncio.run(main(p.parse_args())))
 

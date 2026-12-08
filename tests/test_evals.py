@@ -389,3 +389,62 @@ async def test_dead_phone_line_fails_fast_instead_of_hanging() -> None:
     never = asyncio.Event()
     with pytest.raises(RuntimeError, match="simulated phone line stopped"):
         await asyncio.wait_for(line_event(never, line), 2)
+
+
+# --- Internet outages and the spending cap (evals/run.py) ---------------------
+
+async def test_network_watch_pauses_while_down_and_counts_failures() -> None:
+    from evals.run import NetworkWatch
+
+    states = iter([True, False, False, True])  # up, then two failed checks, then back
+
+    async def check() -> bool:
+        return next(states, True)
+
+    watch = NetworkWatch(check=check, poll_s=0.01)
+    before = watch.failures
+    watch.start()
+    try:
+        await asyncio.sleep(0.015)  # second check has run: the internet is "down"
+        assert not watch.up.is_set()
+        assert await watch.wait_until_up(max_wait_s=1.0)  # returns once it's back
+        assert watch.failures - before == 2  # a call spanning this would be rerun
+    finally:
+        await watch.stop()
+
+
+async def test_network_watch_gives_up_if_internet_never_returns() -> None:
+    from evals.run import NetworkWatch
+
+    async def check() -> bool:
+        return False
+
+    watch = NetworkWatch(check=check, poll_s=0.01)
+    watch.start()
+    try:
+        await asyncio.sleep(0.02)
+        assert not await watch.wait_until_up(max_wait_s=0.05)
+    finally:
+        await watch.stop()
+
+
+async def test_hosts_resolve_is_false_for_an_unknown_host() -> None:
+    from evals.run import hosts_resolve
+
+    # ".invalid" is reserved and never resolves, so this needs no internet.
+    assert await hosts_resolve(("nothing-here.invalid",), timeout_s=2.0) is False
+
+
+def test_result_cost_adds_agent_and_caller() -> None:
+    from evals.run import result_cost
+
+    assert result_cost({"agent_cost_usd": 0.05, "eval_cost_usd": 0.01}) == pytest.approx(0.06)
+    assert result_cost({}) == 0.0  # a failed call with no costs recorded
+
+
+def test_report_counts_reruns() -> None:
+    first = fake_result("S1", [True], [600])
+    rerun = {**fake_result("S2", [True], [700]), "rerun_after_outage": True}
+    m = report.aggregate([first, rerun])
+    assert m["rerun_after_outage"] == 1
+    assert "Calls rerun because the internet dropped | 1" in report.to_markdown(m, [first, rerun], "t")

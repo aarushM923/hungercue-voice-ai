@@ -51,6 +51,8 @@ def aggregate(results: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "calls": n,
         "errors": sum(bool(r["error"]) for r in results),
+        # Calls run a second time because the internet dropped during the first try.
+        "rerun_after_outage": sum(bool(r.get("rerun_after_outage")) for r in results),
         "classification_accuracy": _rate(sum(r["classified_as"] == r["caller_type"] for r in results), n),
         "slot_accuracy": _rate(ok, total),
         "slots_correct": ok,
@@ -122,7 +124,8 @@ def to_markdown(m: dict[str, Any], results: list[dict[str, Any]], title: str) ->
         f"| Voice-to-voice latency p50 / p95 (server side) | {_ms(lat['server_p50'])} / {_ms(lat['server_p95'])} |",
         f"| Barge-in success rate | {_pct(b['success_rate'])} of {b['attempts']} (median reaction {_ms(b['median_reaction_ms'])}) |",
         f"| Cost per call (agent, incl. Twilio estimate) | ${cost['agent_per_call']} |",
-        f"| Calls with errors | {m['errors']} |", "",
+        f"| Calls with errors | {m['errors']} |",
+        f"| Calls rerun because the internet dropped | {m.get('rerun_after_outage', 0)} |", "",
         "## Where the time goes (median per stage)", "",
         "| Stage | Median |", "|---|---|",
         *[f"| {k.replace('_ms', '').replace('_', ' ')} | {_ms(v)} |" for k, v in lat["stage_medians"].items()], "",

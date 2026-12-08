@@ -23,5 +23,5 @@ def test_percentile_nearest_rank() -> None:
 
 def test_cost() -> None:
     c = CallCost(minutes=2, tts_chars=1000, llm_usd=0.002)
-    assert abs(c.total - (0.0125 * 2 + 0.0092 * 2 + 0.03 + 0.002)) < 1e-6
+    assert abs(c.total - (0.026 * 2 + 0.0092 * 2 + 0.03 + 0.002)) < 1e-6
     assert CallCost(2, 1000, 0.002, include_telephony=False).total < c.total

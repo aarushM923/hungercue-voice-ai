@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-TWILIO_VOICE_PER_MIN = 0.0085  # inbound local call
+TWILIO_VOICE_PER_MIN = 0.022  # inbound call to a toll-free number (ours is toll-free)
 TWILIO_STREAM_PER_MIN = 0.004  # Media Streams add-on
 DEEPGRAM_STT_PER_MIN = 0.0092  # Nova-3 multilingual streaming, pay as you go
 DEEPGRAM_TTS_PER_1K_CHARS = 0.030  # Aura-2
