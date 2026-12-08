@@ -1,9 +1,13 @@
 """Deepgram STT tests with a fake WebSocket (no network, no key)."""
 
+import asyncio
 import json
 from urllib.parse import parse_qs, urlparse
 
-from hungercue.stt.deepgram import DeepgramSTT, Transcript, build_listen_url, parse_message
+import pytest
+
+from hungercue.stt import deepgram
+from hungercue.stt.deepgram import DeepgramSTT, STTStalled, Transcript, build_listen_url, parse_message
 
 
 def results(text: str, is_final: bool = True, speech_final: bool = False, langs: list | None = None) -> str:
@@ -66,3 +70,51 @@ async def test_stream_round_trip() -> None:
     await stt.finalize()
     await stt.close()
     assert fake.sent == [b"\xff" * 160, '{"type": "Finalize"}', '{"type": "CloseStream"}'] and fake.closed
+
+
+class StuckWS:
+    """A WebSocket whose send never finishes: Deepgram (or the network) stopped reading."""
+
+    def __init__(self) -> None:
+        self.aborted = False
+
+        class Transport:
+            def abort(inner) -> None:
+                self.aborted = True
+
+        self.transport = Transport()
+
+    async def send(self, data) -> None:
+        await asyncio.sleep(3600)
+
+    async def close(self) -> None:
+        await asyncio.sleep(3600)
+
+
+async def stuck_stt(monkeypatch) -> tuple[DeepgramSTT, StuckWS]:
+    monkeypatch.setattr(deepgram, "SEND_TIMEOUT_S", 0.05)  # short limits keep the test fast
+    monkeypatch.setattr(deepgram, "CLOSE_TIMEOUT_S", 0.05)
+    ws = StuckWS()
+
+    async def connect(url: str, headers: dict) -> StuckWS:
+        return ws
+
+    stt = DeepgramSTT("KEY", connect=connect)
+    await stt.start()
+    return stt, ws
+
+
+async def test_stalled_send_raises_instead_of_hanging(monkeypatch) -> None:
+    # Regression for the Dec 5 2026 smoke eval: a stalled send froze a whole call.
+    stt, _ = await stuck_stt(monkeypatch)
+    with pytest.raises(STTStalled):
+        await asyncio.wait_for(stt.send(b"\xff" * 160), 2)
+    with pytest.raises(STTStalled):
+        await asyncio.wait_for(stt.finalize(), 2)
+
+
+async def test_close_on_a_stalled_connection_gives_up_and_drops_it(monkeypatch) -> None:
+    stt, ws = await stuck_stt(monkeypatch)
+    await asyncio.wait_for(stt.close(), 2)  # used to hang forever
+    assert ws.aborted and stt.ws is None
+    await stt.close()  # closing twice is harmless

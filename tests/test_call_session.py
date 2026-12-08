@@ -9,8 +9,10 @@ import pytest
 
 from hungercue.config import Settings
 from hungercue.db.repo import Repo
+from hungercue.pipeline import call_session
 from hungercue.pipeline.call_session import CallSession, CallSummary, Services
 from hungercue.state.session_store import SessionStore, make_redis
+from hungercue.stt.deepgram import STTStalled
 from tests.fakes import (
     LOUD, QUIET, FakeActions, FakeOpenAI, FakeSTT, FakeTTS, loudness_vad, text_chunks, tool_chunks, until,
 )
@@ -179,7 +181,7 @@ async def test_spanish_detected_on_first_turn(repo: Repo, tmp_path: Path) -> Non
     await until(lambda: h.session.turn_index == 1)
     await h.reply_done()
     assert h.session.state.language == "es"
-    assert "Current caller language: Spanish" in h.llm.requests[0]["messages"][0]["content"]
+    assert "Caller language: Spanish" in h.llm.requests[0]["messages"][0]["content"]
     assert h.tts.requests[-1][1] == "es"
     await h.hang_up()
     assert (await repo.get_call("CA1")).language == "es"
@@ -323,3 +325,65 @@ async def test_forced_final_at_a_pause_waits_for_vad_end(repo: Repo, tmp_path: P
     h.audio(QUIET, 15)  # now they've really stopped
     await until(lambda: h.session.turn_index == 1)
     await h.hang_up()
+
+
+class StallingSTT(FakeSTT):
+    """Accepts `ok_frames` audio frames, then every send fails like a stalled Deepgram."""
+
+    def __init__(self, ok_frames: int = 0, close_hangs: bool = False) -> None:
+        super().__init__()
+        self.ok_frames = ok_frames
+        self.close_hangs = close_hangs
+
+    async def send(self, audio: bytes) -> None:
+        if self.frames >= self.ok_frames:
+            raise STTStalled("stalled")
+        self.frames += 1
+
+    async def close(self) -> None:
+        if self.close_hangs:
+            await asyncio.sleep(3600)
+        await super().close()
+
+
+async def test_stalled_stt_reconnects_and_the_call_goes_on(repo: Repo, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(call_session, "STT_CLOSE_TIMEOUT_S", 0.1)
+    # Regression for smoke eval call S082 (Dec 5 2026): a stalled Deepgram connection
+    # froze the call. Now the session opens a fresh connection and keeps listening.
+    h = Harness(repo, tmp_path, [text_chunks("Great, what food do you have today? ")])
+    stalled, fresh = StallingSTT(ok_frames=5, close_hangs=True), FakeSTT()
+    connections = iter([stalled, fresh])
+    h.services.stt_factory = lambda: next(connections)
+    h.stt = fresh  # caller_says() "transcribes" through the connection that works
+    await h.start()
+    await h.play_out()
+    await h.caller_says("I want to donate some bagels")
+    await until(lambda: h.session.turn_index == 1)
+    await h.reply_done()
+    assert h.session.stt is fresh and h.session.stt_reconnects == 1
+    assert ("Great, what food do you have today?", "en") in h.tts.requests
+    await h.hang_up()  # also proves the stuck close of the old connection doesn't block the end
+
+
+async def test_stt_failing_twice_takes_a_voicemail(repo: Repo, tmp_path: Path) -> None:
+    h = Harness(repo, tmp_path, [])
+    connections = iter([StallingSTT(ok_frames=5), StallingSTT(ok_frames=0)])
+    h.services.stt_factory = lambda: next(connections)
+    await h.start()
+    await h.play_out()
+    h.audio(LOUD, 10)  # caller talks; the stalled sends trigger the fallback
+    await until(lambda: any(text.startswith("Sorry, we're having technical trouble") for text, _ in h.tts.requests))
+    await h.play_out()
+    await until(lambda: h.actions.log == [("voicemail", "CA1")])
+    await h.hang_up()
+
+
+async def test_call_ends_even_if_stt_close_hangs(repo: Repo, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(call_session, "STT_CLOSE_TIMEOUT_S", 0.1)
+    h = Harness(repo, tmp_path, [])
+    h.stt = StallingSTT(ok_frames=10**6, close_hangs=True)
+    h.services.stt_factory = lambda: h.stt
+    await h.start()
+    await h.reply_done()
+    await h.hang_up()  # waits at most 3 s; used to wait forever
+    assert (await repo.get_call("CA1")).ended_at is not None

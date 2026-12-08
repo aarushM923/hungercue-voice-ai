@@ -27,7 +27,7 @@ import httpx
 
 from evals import report
 from evals.caller import LLMCaller
-from evals.harness import EvalActions, run_scenario
+from evals.harness import EvalActions, failed_result, run_scenario, settle
 from evals.scenarios import SCENARIO_FILE, generate, load, save, smoke_subset
 from hungercue.llm.classify import make_classifier
 from hungercue.audio.vad import SileroVAD, VadSegmenter, load_session
@@ -42,6 +42,8 @@ from hungercue.timeutil import now_local
 from hungercue.tts.aura import AuraTTS
 
 EVAL_DIR = Path(__file__).parent
+# A call is cut off after 300 s and gets 25 s to shut down; past this, it's stuck.
+CALL_WATCHDOG_S = 360.0
 
 
 def baseline_path(suite: str) -> Path:
@@ -107,12 +109,25 @@ async def main(args: argparse.Namespace) -> int:
     sem = asyncio.Semaphore(args.concurrency)
     results: list[dict] = []
 
+    progress = out / "results.jsonl"  # one line per finished call, written as it finishes
+
     async def one(s) -> None:
         async with sem:
             caller_tts = AuraTTS(settings.deepgram_api_key, s.conditions.voice, s.conditions.voice, client=caller_http)
             brain = LLMCaller(caller_openai, settings.llm_model, s, now_local(settings.timezone))
-            r = await run_scenario(s, services_factory, brain, caller_tts, repo, now_local(settings.timezone))
+            call_date = now_local(settings.timezone)
+            task = asyncio.create_task(run_scenario(s, services_factory, brain, caller_tts, repo, call_date))
+            # Watchdog: one stuck call must not hold up (or lose) the other 99.
+            if not await settle(task, CALL_WATCHDOG_S):
+                r = await failed_result(s, repo, call_date, "watchdog: call stuck, abandoned")
+            elif task.cancelled() or task.exception() is not None:
+                err = "cancelled" if task.cancelled() else f"{type(task.exception()).__name__}: {task.exception()}"
+                r = await failed_result(s, repo, call_date, f"crashed: {err}")
+            else:
+                r = task.result()
             results.append(asdict(r))
+            with progress.open("a") as f:
+                f.write(json.dumps(asdict(r), ensure_ascii=False, default=str) + "\n")
             ok = sum(f["ok"] for f in r.fields)
             print(f"{s.id} {s.caller_type:<10} {s.language} slots {ok}/{len(r.fields)} "
                   f"done={r.completed} v2v={r.client_v2v_ms[:3]} {r.error}", flush=True)

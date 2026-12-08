@@ -25,7 +25,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -48,6 +48,21 @@ from hungercue.timeutil import now_local
 from hungercue.tts.aura import TTSClient
 
 log = logging.getLogger(__name__)
+
+MAX_STT_RECONNECTS = 1
+STT_START_TIMEOUT_S = 3.0
+STT_CLOSE_TIMEOUT_S = 3.0
+
+
+async def _close_quietly(stt: STTStream) -> None:
+    """Close a speech-to-text connection, giving up after a few seconds.
+
+    Deepgram's own close is already time-limited; this guard covers any STT
+    implementation, because cleanup must never be able to hang a call.
+    """
+    with contextlib.suppress(Exception):
+        await asyncio.wait_for(stt.close(), STT_CLOSE_TIMEOUT_S)
+
 
 STT_FAILURE_LINE = "Sorry, we're having technical trouble. Please leave a message after the tone."
 
@@ -122,6 +137,7 @@ class CallSession:
         self.agent: Agent | None = None
         self.stt: STTStream | None = None
         self.stt_task: asyncio.Task[None] | None = None
+        self.stt_reconnects = 0  # fresh Deepgram connections opened after a mid-call failure
         self.response_task: asyncio.Task[None] | None = None
         self.awaiting_mark: str | None = None  # final mark of the last reply, not yet echoed
         self.mark_counter = 0
@@ -215,6 +231,7 @@ class CallSession:
                 await self.stt.send(ev.payload)
             except Exception:
                 log.warning("STT send failed", exc_info=True)
+                await self._stt_lost()
         processed_ms = self.vad.samples_seen * 1000 // SAMPLE_RATE
         for vad_event in self.vad.push_mulaw(ev.payload):
             processed_ms = self.vad.samples_seen * 1000 // SAMPLE_RATE
@@ -248,6 +265,48 @@ class CallSession:
                 await self.stt.finalize()
             except Exception:
                 log.warning("STT finalize failed", exc_info=True)
+                await self._stt_lost()
+
+    async def _stt_lost(self) -> None:
+        """Speech-to-text broke mid-call (e.g. Deepgram stopped accepting audio).
+
+        Try one fresh connection: the caller may lose a few words but the call
+        goes on. If that fails too, say so and take a voicemail, so the caller is
+        never left talking to silence. Before this existed a stalled Deepgram
+        connection froze the whole call (Dec 5 2026 smoke eval, call S082).
+        """
+        old, self.stt = self.stt, None
+        if self.stt_task is not None:
+            self.stt_task.cancel()  # its connection is gone; the new one gets a new reader
+        if old is not None:
+            # Closing a stuck connection takes a while; don't make the caller wait for it.
+            self._background(_close_quietly(old))
+        if self.finished:
+            return
+        if self.stt_reconnects < MAX_STT_RECONNECTS:
+            self.stt_reconnects += 1
+            try:
+                new = self.s.stt_factory()
+                await asyncio.wait_for(new.start(), STT_START_TIMEOUT_S)
+            except Exception:
+                log.warning("STT reconnect failed", exc_info=True)
+            else:
+                log.info("STT reconnected for %s", self.state.call_sid)
+                self.stt = new
+                self.stt_task = asyncio.create_task(self._read_stt())
+                return
+        if self.ctx is None or self.ctx.pending_action:
+            return  # already ending the call (transfer, voicemail or hang-up)
+        await self._cancel_response()
+        self.ctx.pending_action = "voicemail"
+        self.state.outcome = "voicemail"
+        self._start_response(self._fixed([STT_FAILURE_LINE]), timer=None, log_text=True)
+
+    def _background(self, coro: Coroutine[Any, Any, None]) -> None:
+        """Run cleanup work without waiting for it; finish() still waits (briefly) for it."""
+        task = asyncio.create_task(coro)
+        self.side_tasks.add(task)
+        task.add_done_callback(self.side_tasks.discard)
 
     def agent_busy(self) -> bool:
         """Is the agent thinking or talking (including audio still queued at Twilio)?"""
@@ -562,7 +621,7 @@ class CallSession:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await self.stt_task
         if self.stt is not None:
-            await self.stt.close()
+            await _close_quietly(self.stt)
         if not self.state.call_sid:
             return
         if self.side_tasks:

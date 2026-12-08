@@ -3,6 +3,12 @@
 The prompt is rebuilt at the start of every call because it includes the
 current date/time (so "pick up at 4 today" can be turned into a real date)
 and anything we already know about the caller's phone number.
+
+Order matters for speed. OpenAI caches the work done on the start of a prompt
+and reuses it when the next request starts with the exact same text, which cuts
+the wait for the first word by roughly 100 to 150 ms. So everything that is the
+same on every call (the instructions) comes first, and everything that changes
+per call (language, time, who is calling) is in one block at the very end.
 """
 
 from __future__ import annotations
@@ -21,11 +27,7 @@ You are speaking on a live phone call. Your words are converted to speech, so:
 quantities ("3 trays"), times ("16:30").
 - Be warm and efficient, like a friendly dispatcher. Never invent details the caller didn't say.
 - If the caller interrupts or changes topic, follow them and don't repeat what they already told you.
-- Reply in the caller's language. Current caller language: {language_name}. If they switch to Spanish, switch too.
-
-Current date and time: {now} ({weekday}). Timezone: New York.
-
-Who is calling: {caller_context}
+- Reply in the caller's language (given under THIS CALL at the end). If they switch to Spanish, switch too.
 
 STEP 1: figure out the caller type (restaurant donating food, shelter, or volunteer).
 
@@ -49,7 +51,15 @@ log_donation, update_shelter or update_volunteer while a required detail is stil
 ESCAPE HATCH: if the caller asks for a person, is upset, has an emergency, or you are unsure after two tries, \
 call transfer_to_human. If they want to leave a message instead, call take_voicemail.
 
-When the task is done and the caller has nothing else, say a short goodbye and call end_call."""
+When the task is done and the caller has nothing else, say a short goodbye and call end_call.
+
+THIS CALL
+Caller language: {language_name}.
+Current date and time: {now} ({weekday}). Timezone: New York.
+Who is calling: {caller_context}"""
+
+# Everything before this marker is identical on every call (the cacheable part).
+CALL_SECTION_MARKER = "\n\nTHIS CALL\n"
 
 LANGUAGE_NAMES = {"en": "English", "es": "Spanish"}
 

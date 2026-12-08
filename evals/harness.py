@@ -262,6 +262,23 @@ async def caller_speech(tts: TTSClient, text: str, language: str,
     raise AssertionError("unreachable")
 
 
+SHUTDOWN_GRACE_S = 20.0  # time a session gets to stop by itself after the caller hangs up
+CANCEL_GRACE_S = 5.0  # extra time after cancelling it
+
+
+async def settle(task: asyncio.Task[Any], grace_s: float, cancel_grace_s: float = CANCEL_GRACE_S) -> bool:
+    """Wait for `task` to end; cancel it if it doesn't. Never waits longer than both graces.
+
+    Returns False if the task is still running at the end (it's left behind,
+    cancelled, and the caller records the problem instead of hanging).
+    """
+    await asyncio.wait({task}, timeout=grace_s)
+    if not task.done():
+        task.cancel()
+        await asyncio.wait({task}, timeout=cancel_grace_s)
+    return task.done()
+
+
 async def synthesize_frames(tts: TTSClient, text: str, scenario: Scenario, rng: np.random.Generator) -> tuple[list[bytes], int]:
     """Caller speech: TTS in the caller's voice, then noise/mumbling applied."""
     audio = await caller_speech(tts, text, scenario.language)
@@ -360,10 +377,14 @@ async def run_scenario(
     finally:
         line.running = False
         twilio.inbox.put_nowait(json.dumps({"event": "stop"}))
-        try:
-            await asyncio.wait_for(run_task, 20)
-        except (asyncio.TimeoutError, Exception) as e:  # noqa: BLE001 - recorded, not raised
-            result.error = result.error or f"shutdown: {type(e).__name__}"
+        # Not asyncio.wait_for: after a timeout it cancels the task and then waits,
+        # with no limit, for the cancellation to finish, so a session stuck in its
+        # cleanup hung the whole Dec 5 2026 smoke run. asyncio.wait never waits past
+        # its timeout; a session that still won't stop is abandoned and recorded.
+        if not await settle(run_task, SHUTDOWN_GRACE_S):
+            result.error = result.error or "shutdown: call session did not stop"
+        elif not run_task.cancelled() and run_task.exception() is not None:
+            result.error = result.error or f"shutdown: {type(run_task.exception()).__name__}"
         pump_task.cancel()
         await asyncio.gather(pump_task, return_exceptions=True)
 
@@ -374,6 +395,21 @@ async def run_scenario(
     result.eval_cost_usd = round(brain.cost_usd + caller_chars / 1000 * DEEPGRAM_TTS_PER_1K_CHARS, 5)
     await _score(result, scenario, repo, sid, call_date)
     return result
+
+
+async def failed_result(scenario: Scenario, repo: Repo, call_date: datetime, error: str) -> CallResult:
+    """The result for a call that never finished (the watchdog gave up on it).
+
+    It is scored like any other call, so the details it never captured count
+    as misses and it counts as not completed: a stuck call must lower the
+    numbers, never vanish from them.
+    """
+    r = CallResult(scenario.id, scenario.caller_type, scenario.language, asdict(scenario.conditions), error=error)
+    try:
+        await asyncio.wait_for(_score(r, scenario, repo, "", call_date), 10)
+    except Exception:  # noqa: BLE001 - scoring a broken call is best effort
+        log.warning("could not score failed call %s", scenario.id, exc_info=True)
+    return r
 
 
 async def _score(result: CallResult, s: Scenario, repo: Repo, sid: str, call_date: datetime) -> None:

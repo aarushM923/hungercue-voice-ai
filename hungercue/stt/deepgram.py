@@ -19,11 +19,19 @@ uploading a whole recording afterwards) is what makes sub-second replies possibl
 
 `language=multi` turns on Nova-3's English/Spanish code-switching, and each
 result reports which language was heard; we use that on the first turn.
+
+Stalls: if Deepgram stops reading (its server or the network freezes), our
+outgoing buffer fills and a plain `await ws.send()` waits forever. Every
+send happens inside the call's main loop, so one stuck send froze a whole
+call in the Dec 5 2026 smoke eval (no transcripts, no barge-in, and cleanup
+hung too). So sends and close are time-limited: a send that can't finish in
+1 s raises STTStalled, and close gives up after 2 s and drops the connection.
 Docs: https://developers.deepgram.com/docs/live-streaming-audio
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
@@ -105,6 +113,21 @@ async def _default_connect(url: str, headers: dict[str, str]) -> _WebSocket:
     return await connect(url, additional_headers=headers, max_size=None)  # type: ignore[return-value]
 
 
+SEND_TIMEOUT_S = 1.0  # 20 ms of audio normally sends in well under 1 ms; 1 s means it's stuck
+CLOSE_TIMEOUT_S = 2.0
+
+
+class STTStalled(ConnectionError):
+    """Deepgram stopped accepting data; this connection is no longer usable."""
+
+
+def _abort(ws: Any) -> None:
+    """Drop the TCP connection at once, without the polite close handshake."""
+    transport = getattr(ws, "transport", None)
+    if transport is not None:
+        transport.abort()
+
+
 class DeepgramSTT:
     def __init__(
         self,
@@ -122,14 +145,20 @@ class DeepgramSTT:
     async def start(self) -> None:
         self.ws = await self._connect(self.url, self.headers)
 
+    async def _send(self, data: str | bytes) -> None:
+        if self.ws is None:
+            return
+        try:
+            await asyncio.wait_for(self.ws.send(data), SEND_TIMEOUT_S)
+        except asyncio.TimeoutError as e:
+            raise STTStalled(f"Deepgram did not accept data within {SEND_TIMEOUT_S} s") from e
+
     async def send(self, mulaw_audio: bytes) -> None:
-        if self.ws is not None:
-            await self.ws.send(mulaw_audio)  # binary frame = raw audio
+        await self._send(mulaw_audio)  # binary frame = raw audio
 
     async def finalize(self) -> None:
         """Ask Deepgram to finalise what it has heard so far, immediately."""
-        if self.ws is not None:
-            await self.ws.send(json.dumps({"type": "Finalize"}))
+        await self._send(json.dumps({"type": "Finalize"}))
 
     async def events(self) -> AsyncIterator[Transcript]:
         if self.ws is None:
@@ -140,11 +169,14 @@ class DeepgramSTT:
                 yield t
 
     async def close(self) -> None:
-        if self.ws is not None:
-            try:
-                # Ask Deepgram to flush any last words before closing.
-                await self.ws.send(json.dumps({"type": "CloseStream"}))
-                await self.ws.close()
-            except Exception:
-                pass  # already closed by the other side; nothing to clean up
-            self.ws = None
+        ws, self.ws = self.ws, None
+        if ws is None:
+            return
+        try:
+            async with asyncio.timeout(CLOSE_TIMEOUT_S):
+                # Ask Deepgram to flush any last words, then close politely.
+                await ws.send(json.dumps({"type": "CloseStream"}))
+                await ws.close()
+        except Exception:
+            # Already closed by the other side, or stuck: either way, just drop it.
+            _abort(ws)

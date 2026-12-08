@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from hungercue.db.repo import CallerProfile
-from hungercue.llm.prompts import build_system_prompt, greeting, short_street
+from hungercue.llm.prompts import CALL_SECTION_MARKER, build_system_prompt, greeting, short_street
 
 
 def test_system_prompt_includes_date_and_caller() -> None:
@@ -18,3 +18,12 @@ def test_greetings() -> None:
     assert greeting(CallerProfile(""), "es").startswith("Hola")
     assert "the bagel shop" in greeting(bagel, "es")
     assert short_street("Main Street") == "Main Street"
+
+
+def test_per_call_details_come_last_so_the_prefix_is_cacheable() -> None:
+    a = build_system_prompt(datetime(2026, 11, 3, 14, 5), CallerProfile("restaurant", 1, "Bagel Shop", "", "x"), "es", "+1212")
+    b = build_system_prompt(datetime(2026, 12, 25, 9, 0), CallerProfile(""), "en", "+1999")
+    head_a, tail_a = a.split(CALL_SECTION_MARKER)
+    head_b, _ = b.split(CALL_SECTION_MARKER)
+    assert head_a == head_b  # identical opening on every call: OpenAI can reuse its cached work
+    assert "Spanish" in tail_a and "2026-11-03 14:05" in tail_a and "Bagel Shop" not in head_a

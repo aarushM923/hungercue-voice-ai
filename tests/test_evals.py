@@ -12,7 +12,7 @@ import pytest
 from evals import report
 from evals.audio import FRAME, background_frame, degrade, make_noise, mulaw_frames, rms
 from evals.caller import HANGUP, ScriptedCaller, persona_prompt
-from evals.harness import caller_speech, is_transient, run_scenario
+from evals.harness import caller_speech, failed_result, is_transient, run_scenario, settle
 from evals.scenarios import Conditions, Scenario, generate, load, smoke_subset
 from evals.score import (
     address_ok, completed, keywords_ok, numbers_in, score_restaurant, score_shelter, score_volunteer, street_key,
@@ -326,3 +326,37 @@ def test_is_transient() -> None:
     assert is_transient(httpx.ReadTimeout("t")) and is_transient(httpx.ConnectError("c"))
     assert is_transient(status(429)) and is_transient(status(503))
     assert not is_transient(status(400)) and not is_transient(ValueError("x"))
+
+
+# ---------------------------------------------------------------- stuck calls can't hang a run
+
+async def test_settle_never_waits_for_a_task_that_refuses_to_stop() -> None:
+    # Regression for the Dec 5 2026 smoke run, which hung for two days: asyncio.wait_for
+    # waits without limit for a cancelled task whose cleanup is stuck. settle() doesn't.
+    async def stubborn() -> None:
+        while True:
+            try:
+                await asyncio.sleep(3600)
+            except asyncio.CancelledError:
+                continue  # stuck cleanup: keeps running after being cancelled
+
+    task = asyncio.create_task(stubborn())
+    loop = asyncio.get_running_loop()
+    t0 = loop.time()
+    assert await settle(task, 0.05, cancel_grace_s=0.05) is False
+    assert loop.time() - t0 < 1
+    task.get_coro().close()  # tidy up the abandoned coroutine
+
+
+async def test_settle_returns_true_for_normal_and_cancellable_tasks() -> None:
+    quick = asyncio.create_task(asyncio.sleep(0))
+    assert await settle(quick, 1) is True
+    slow = asyncio.create_task(asyncio.sleep(3600))
+    assert await settle(slow, 0.05, cancel_grace_s=1) is True and slow.cancelled()
+
+
+async def test_failed_call_counts_every_field_as_missed(repo: Repo) -> None:
+    s = generate()[0]
+    r = await failed_result(s, repo, CALL_DATE, "watchdog: call stuck, abandoned")
+    assert r.error.startswith("watchdog") and not r.completed
+    assert r.fields and not any(f["ok"] for f in r.fields)
