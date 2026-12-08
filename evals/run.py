@@ -36,6 +36,7 @@ from hungercue.config import Settings
 from hungercue.db.repo import Repo
 from hungercue.db.session import Database
 from hungercue.pipeline.call_session import Services
+from hungercue.pipeline.costs import TWILIO_STREAM_PER_MIN, TWILIO_VOICE_PER_MIN
 from hungercue.services import missing_call_keys
 from hungercue.state.session_store import SessionStore, make_redis
 from hungercue.stt.deepgram import DeepgramSTT
@@ -118,8 +119,15 @@ class NetworkWatch:
 
 
 def result_cost(r: dict) -> float:
-    """What one finished call cost to run (agent plus simulated caller)."""
-    return float(r.get("agent_cost_usd") or 0.0) + float(r.get("eval_cost_usd") or 0.0)
+    """What one finished eval call really cost us (agent plus simulated caller).
+
+    agent_cost_usd includes an estimate of Twilio's per-minute charge, because
+    that is what a real phone call would cost. An eval call never touches
+    Twilio, so that part is taken back out here: --max-cost counts real money.
+    """
+    twilio = (TWILIO_VOICE_PER_MIN + TWILIO_STREAM_PER_MIN) * float(r.get("duration_s") or 0.0) / 60
+    agent = max(0.0, float(r.get("agent_cost_usd") or 0.0) - twilio)
+    return agent + float(r.get("eval_cost_usd") or 0.0)
 
 
 def baseline_path(suite: str) -> Path:

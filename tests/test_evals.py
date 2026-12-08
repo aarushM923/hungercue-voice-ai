@@ -440,6 +440,8 @@ def test_result_cost_adds_agent_and_caller() -> None:
 
     assert result_cost({"agent_cost_usd": 0.05, "eval_cost_usd": 0.01}) == pytest.approx(0.06)
     assert result_cost({}) == 0.0  # a failed call with no costs recorded
+    # A 60 s call: the Twilio estimate (0.022 + 0.004 per minute) is not real eval spend.
+    assert result_cost({"agent_cost_usd": 0.05, "eval_cost_usd": 0.01, "duration_s": 60}) == pytest.approx(0.034)
 
 
 def test_report_counts_reruns() -> None:

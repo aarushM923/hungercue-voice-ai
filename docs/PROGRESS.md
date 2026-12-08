@@ -57,8 +57,8 @@ Owner asked for an app; agreed on a simple public page instead of a mobile app. 
 | Dec 5 2026 | Smoke run 1 (19 calls done, then hung; results lost) | about $1.70 |
 | Dec 5 2026 | LLM latency measurement (7 requests) | under $0.01 |
 | Dec 7 2026 | Smoke run 2 | $1.48 |
-| Dec 7 2026 | Smoke run 3 (spoiled by an internet outage) | $0.85 |
-| **Eval total so far** | | **about $5.30** (owner approved up to $15 for Phase 2 on Dec 5) |
+| Dec 7 2026 | Smoke run 3 (spoiled by an internet outage) | $0.58 |
+| **Eval total so far** | | **about $5.03 at most** (owner approved up to $15 for Phase 2 on Dec 5) |
 | Before v2 | Twilio (reported by owner, about $30; breakdown not checked because the token is invalid) | about $30 |
 
-Measured eval cost is about $0.09 per call (agent $0.075 plus simulated caller $0.016): about $1.80 per smoke run and $9 per full run, more than the $3 estimate in `FINISH_SPEC.md`.
+Rows before Dec 7 counted the agent cost including an estimate of Twilio's per-minute charge, which evals never pay, so they are upper bounds (smoke run 2 really cost about $1.06). From Dec 7 the runner counts real spend only and `--max-cost` stops new calls at a limit. Measured eval cost was about $0.09 per call (agent $0.075 plus simulated caller $0.016): about $1.80 per smoke run and $9 per full run, more than the $3 estimate in `FINISH_SPEC.md`.
