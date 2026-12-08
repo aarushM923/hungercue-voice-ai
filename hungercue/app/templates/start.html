@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="hero">
+  <img src="/app/static/icon-192.png" alt="" width="64" height="64">
+  <h1>Good food shouldn't go to waste</h1>
+  <p class="lede">Restaurants post extra food, volunteers pick it up, and New York shelters get it the same day.</p>
+</div>
+<div class="role-list">
+  <a class="role-card" href="/app/signup?role=restaurant">
+    <span class="role-icon role-restaurant">{{ icon("store") }}</span>
+    <span class="role-text"><strong>I have food to give</strong><span>Restaurants, bakeries, caterers</span></span>
+    {{ icon("chevron", "icon chev") }}
+  </a>
+  <a class="role-card" href="/app/signup?role=shelter">
+    <span class="role-icon role-shelter">{{ icon("home") }}</span>
+    <span class="role-text"><strong>I run a shelter or pantry</strong><span>Tell us what you can take today</span></span>
+    {{ icon("chevron", "icon chev") }}
+  </a>
+  <a class="role-card" href="/app/signup?role=volunteer">
+    <span class="role-icon role-volunteer">{{ icon("heart") }}</span>
+    <span class="role-text"><strong>I want to volunteer</strong><span>Carry food a few blocks or a few miles</span></span>
+    {{ icon("chevron", "icon chev") }}
+  </a>
+</div>
+<a class="btn btn-ghost" href="/app/login">I already have an account</a>
+{% endblock %}

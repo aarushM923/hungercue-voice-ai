@@ -1,0 +1,6 @@
+{# A row of tap-to-toggle choices (checkboxes styled as chips). Needs: field, options, chosen. #}
+<div class="chips">
+  {% for value, label in options %}
+  <label class="chip"><input type="checkbox" name="{{ field }}" value="{{ value }}" {% if value in chosen %}checked{% endif %}><span>{{ label }}</span></label>
+  {% endfor %}
+</div>

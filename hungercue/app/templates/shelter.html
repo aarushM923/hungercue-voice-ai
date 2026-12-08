@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Deliveries · HungerCue{% endblock %}
+{% block body %}
+<p class="eyebrow">{{ icon("home") }} Shelter</p>
+<h1>{{ shelter.name if shelter else account.name }}</h1>
+
+{% if not shelter %}
+<a class="cta" href="/app/profile">
+  <span class="cta-icon">{{ icon("home") }}</span>
+  <span class="cta-text"><strong>Set up your shelter</strong><span>Your address, hours and what you can take, so we can send food your way.</span></span>
+  {{ icon("chevron", "icon chev") }}
+</a>
+{% else %}
+{% set need_names = dict(need_options) %}{% set rule_names = dict(rule_options) %}
+<a class="status-card{% if not shelter.active %} paused{% endif %}" href="/app/profile">
+  <span class="status-line"><span class="dot" aria-hidden="true"></span>{% if shelter.active %}Accepting food{% else %}Not accepting food right now{% endif %}<span class="link">Update</span></span>
+  <span class="stats">
+    <span class="stat"><span class="stat-num">{{ shelter.capacity }}</span><span class="stat-label">meals you can take today</span></span>
+    <span class="stat"><span class="stat-num stat-small">{{ shelter.receiving_start|hhmm }} – {{ shelter.receiving_end|hhmm }}</span><span class="stat-label">drop-off hours</span></span>
+  </span>
+  {% if shelter.needs or shelter.dietary_restrictions %}
+  <span class="tag-row">
+    {% for n in shelter.needs %}<span class="tag">{{ need_names.get(n, n) }}</span>{% endfor %}
+    {% for r in shelter.dietary_restrictions %}<span class="tag tag-rule">{{ rule_names.get(r, r) }}</span>{% endfor %}
+  </span>
+  {% endif %}
+</a>
+{% endif %}
+
+<section aria-labelledby="in-h">
+  <h2 id="in-h">Coming to you</h2>
+  {% for p in pickups %}{% set show = ["restaurant", "volunteer"] %}{% include "_pickup.html" %}
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon">{{ icon("box") }}</span>
+    <p>No deliveries scheduled yet. When a restaurant's food is matched to you, it shows up here.</p>
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

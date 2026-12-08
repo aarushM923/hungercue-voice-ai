@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sign in · HungerCue{% endblock %}
+{% block body %}
+<h1 class="page-title">Welcome back</h1>
+<form method="post" action="/app/login" novalidate>
+  <div class="card">
+    {% with name="phone", label="Phone number", type="tel", autocomplete="tel", inputmode="tel", placeholder="212 555 0100" %}{% include "_field.html" %}{% endwith %}
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password">
+    </div>
+  </div>
+  <button type="submit" class="btn btn-primary">Sign in</button>
+</form>
+<p class="center">New here? <a href="/app/signup">Create an account</a></p>
+<p class="fine center">Forgot your password? Call us and a coordinator will reset it.</p>
+{% endblock %}

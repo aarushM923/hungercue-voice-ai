@@ -72,3 +72,13 @@ Results of the full run: 100% caller classification, 92.1% of fields right, 95% 
 - Provider fallbacks: a second TTS voice provider, and a second LLM, for when one is down.
 - A queue for matching and SMS, so a burst of donations doesn't slow down live calls.
 - Cost: about $0.10 per call (calls average about 2 minutes; Twilio toll-free minutes are about a third of it), so 1,000 calls is about $100 a day.
+
+## 8. How does sign-in work on the web app, and what stops someone taking over another person's account?
+
+- **Passwords:** stored as scrypt hashes with a random salt (`hungercue/app/security.py`). scrypt costs about 50 ms and 16 MB per guess, which is nothing at sign-in but makes cracking a stolen database slow. The hash runs on a worker thread so a sign-in doesn't stall live calls on the same server.
+- **Staying signed in:** the cookie is `account id . issue time . HMAC signature`. Change the id and the signature no longer matches; only the server has `SECRET_KEY`. It's HttpOnly, SameSite=Lax, Secure over https, and expires after 30 days. Deleting the account (a coordinator rejecting it) makes the cookie useless, because every request looks the account up again.
+- **CSRF:** every form has a hidden token, an HMAC of the visitor's own cookie, and POSTs must come from our own origin. Another website can make a browser send our cookie, but can't read the token.
+- **Guessing:** 10 sign-in tries per 15 minutes, per connection and per phone number. An unknown number still runs a full password check, so the response time doesn't reveal which numbers have accounts.
+- **Claiming someone else's records:** nothing proves a phone number belongs to the person typing it (texting a code needs toll-free verification, which is pending). So if the number already has records, the account waits for a coordinator, who calls the number back and approves it on the dashboard. A brand-new number has no records, so it can start straight away.
+- **Who can act on a pickup:** a volunteer can only accept, pass or complete a pickup assigned to them and in the right state. "Not yours" and "doesn't exist" give the same 404, so ids can't be probed.
+

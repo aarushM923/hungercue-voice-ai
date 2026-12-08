@@ -173,6 +173,11 @@ class FollowUp:
             await self.texter.send(p.restaurant.phone, confirmation_text(p), kind="confirmation", pickup_id=pickup_id)
         await self._changed(pickup_id)
 
+    async def complete(self, pickup_id: int) -> None:
+        """The volunteer says the food was delivered (from the web app)."""
+        await self.repo.update_pickup(pickup_id, status="completed")
+        await self._changed(pickup_id)
+
     # ---------- the sweeper ----------
 
     async def sweep(self, now: datetime | None = None) -> dict[str, int]:

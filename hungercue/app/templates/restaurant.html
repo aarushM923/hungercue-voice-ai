@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Donations · HungerCue{% endblock %}
+{% block body %}
+<p class="eyebrow">{{ icon("store") }} Restaurant</p>
+<h1>Hi, {{ form.get("business_name") or account.name }}</h1>
+
+<a class="cta" href="/app/donate">
+  <span class="cta-icon">{{ icon("plus") }}</span>
+  <span class="cta-text"><strong>Post a donation</strong><span>About a minute. We find the shelter and the volunteer.</span></span>
+  {{ icon("chevron", "icon chev") }}
+</a>
+
+<div class="stats">
+  <div class="stat"><span class="stat-num">{{ week_count }}</span><span class="stat-label">donation{{ "" if week_count == 1 else "s" }} this week</span></div>
+  <div class="stat"><span class="stat-num">{{ week_servings }}</span><span class="stat-label">servings shared</span></div>
+</div>
+
+<section aria-labelledby="open-h">
+  <h2 id="open-h">In progress</h2>
+  {% for p in open_pickups %}{% set show = ["shelter", "volunteer"] %}{% include "_pickup.html" %}
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon">{{ icon("box") }}</span>
+    <p>Nothing in progress. After you post, you'll see each step here: finding a volunteer, volunteer confirmed, delivered.</p>
+  </div>
+  {% endfor %}
+</section>
+
+{% if past_pickups %}
+<section aria-labelledby="past-h">
+  <h2 id="past-h">Earlier this week</h2>
+  {% for p in past_pickups %}{% set show = ["shelter", "volunteer"] %}{% include "_pickup.html" %}{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

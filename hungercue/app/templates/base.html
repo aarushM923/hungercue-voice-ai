@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}HungerCue{% endblock %}</title>
+{# Lets phones install the app to the home screen (see static/manifest.webmanifest). #}
+<link rel="manifest" href="/app/manifest.webmanifest">
+<meta name="theme-color" content="#fff8ef">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HungerCue">
+<link rel="apple-touch-icon" href="/app/static/icon-180.png">
+<link rel="icon" href="/app/static/icon-192.png">
+<link rel="stylesheet" href="/app/static/app.css">
+{# All code lives in files, none inline: the page's security policy blocks inline scripts. #}
+<script src="/app/static/app.js" defer></script>
+</head>
+<body{% if tabs %} class="has-tabs"{% endif %}>
+<header class="top">
+  <a class="brand" href="/app"><img src="/app/static/icon-192.png" alt="" width="30" height="30"><span>HungerCue</span></a>
+  {% if account %}
+  <form method="post" action="/app/logout">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="quiet-btn" type="submit">{{ icon("logout") }}<span>Sign out</span></button>
+  </form>
+  {% endif %}
+</header>
+<main class="wrap">
+{% if message %}<p class="toast" role="status">{{ icon("check") }}<span>{{ message }}</span></p>{% endif %}
+{% if errors.form %}<p class="alert" role="alert">{{ errors.form }}</p>{% endif %}
+{% block body %}{% endblock %}
+<p class="call-line">{{ icon("phone") }}<span>Prefer to talk? Call <a href="tel:{{ phone }}">{{ phone_display }}</a>, any time.</span></p>
+</main>
+{% if tabs %}
+<nav class="tabs" aria-label="Sections">
+  {% for label, href, ic in tabs %}
+  <a href="{{ href }}"{% if href == active_tab %} aria-current="page"{% endif %}><span class="tab-icon">{{ icon(ic) }}</span><span>{{ label }}</span></a>
+  {% endfor %}
+</nav>
+{% endif %}
+</body>
+</html>

@@ -2,6 +2,8 @@
 
 from datetime import datetime
 
+import pytest
+
 from hungercue.db.repo import Repo
 
 
@@ -68,3 +70,22 @@ async def test_sms_log(repo: Repo) -> None:
     p = await repo.create_pickup(r.id, pickup_start=datetime(2026, 1, 1), pickup_end=datetime(2026, 1, 1))
     await repo.log_sms("outbound", "+12125550100", "Confirmed", kind="confirmation", pickup_id=p.id)
     assert [m.kind for m in await repo.sms_for_pickup(p.id)] == ["confirmation"]
+
+
+async def test_app_accounts_and_pickups_for(repo: Repo) -> None:
+    a = await repo.create_account("+12125550100", "shelter", "Harlem Hope", "scrypt$x", approved=False)
+    assert (await repo.account_by_phone("+12125550100")).id == a.id
+    assert [p.id for p in await repo.pending_accounts()] == [a.id]
+    await repo.update_account(a.id, approved=True)
+    assert await repo.pending_accounts() == []
+    await repo.delete_account(a.id)
+    assert await repo.get_account(a.id) is None
+
+    r = await repo.upsert_restaurant("+12125550111", name="Sunrise")
+    old = await repo.create_pickup(r.id, items="old", pickup_start=datetime(2026, 11, 1, 9), pickup_end=datetime(2026, 11, 1, 10))
+    new = await repo.create_pickup(r.id, items="new", pickup_start=datetime(2026, 11, 3, 9), pickup_end=datetime(2026, 11, 3, 10))
+    found = await repo.pickups_for("restaurant_id", r.id, datetime(2026, 11, 2))
+    assert [p.id for p in found] == [new.id] and old.id != new.id
+    assert found[0].restaurant.name == "Sunrise"  # related rows are loaded for the page
+    with pytest.raises(ValueError):
+        await repo.pickups_for("phone", r.id, datetime(2026, 11, 2))

@@ -5,10 +5,29 @@ to the agent like they would to a dispatcher, and the call ends with a booked
 pickup matched to a shelter and a volunteer, confirmed by text. Shelters and
 volunteers call the same number to update their capacity and availability.
 
-> **Status:** built and tested end to end in simulation: 186 automated tests (CI green) and a
+> **Status:** built and tested end to end in simulation: 229 automated tests (CI green) and a
 > 100-call evaluation through the real speech and language services (results below), plus five live
 > test calls from real phones on Dec 7 2026. Texting is built but **switched off until Twilio toll-free verification is
 > approved**; texts are logged as "pending verification" until then.
+
+## The app
+
+Restaurants, shelters and volunteers can also use HungerCue from their phones at `/app`, instead of calling. It does the same jobs as the phone line and uses the same matching. These screens are from a local run with made-up data: a bakery posts bread, the matching picks a shelter and asks a volunteer, the volunteer says yes, and everyone sees the same pickup.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/1-start.jpg" width="200" alt="Start screen: pick restaurant, shelter or volunteer"><br><sub><b>Start</b>: pick your role</sub></td>
+    <td align="center"><img src="docs/screenshots/2-new-donation.jpg" width="200" alt="Restaurant posting a donation of bagels and bread"><br><sub><b>Restaurant</b>: post food</sub></td>
+    <td align="center"><img src="docs/screenshots/3-restaurant-home.jpg" width="200" alt="Restaurant home showing the donation with a volunteer confirmed"><br><sub><b>Restaurant</b>: track it</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/4-volunteer-offer.jpg" width="200" alt="Volunteer being offered the pickup, with yes and not now buttons"><br><sub><b>Volunteer</b>: take the pickup</sub></td>
+    <td align="center"><img src="docs/screenshots/5-shelter-home.jpg" width="200" alt="Shelter home showing capacity, needs and the delivery coming"><br><sub><b>Shelter</b>: see what's coming</sub></td>
+    <td></td>
+  </tr>
+</table>
+
+To try it yourself, see [Running it locally](#running-it-locally) and open http://127.0.0.1:8000/app. More detail in [Phone web app](#phone-web-app).
 
 ## How a call works
 
@@ -130,6 +149,7 @@ Without AI keys the server still starts; calls then just echo the caller's audio
 | `COORDINATOR_PHONE` | where "talk to a person" forwards | transfers |
 | `GOOGLE_CREDENTIALS_JSON`, `GOOGLE_SHEET_ID` | service-account file and sheet | coordinator Sheets log |
 | `DASHBOARD_USER`, `DASHBOARD_PASSWORD` | dashboard login (no password = dashboard off) | `/dashboard` |
+| `SECRET_KEY` | long random string that signs web app sign-ins (empty = web app off) | `/app` |
 | `DATABASE_URL`, `REDIS_URL` | Postgres and Redis in production; SQLite and in-memory by default | production |
 
 ## Public web page
@@ -138,9 +158,29 @@ Without AI keys the server still starts; calls then just echo the caller's audio
 
 Because the form is public and has no login, it has two simple guards against abuse: a hidden "honeypot" field that people never see but spam bots fill in, and a limit of 5 bookings per hour from one connection. Until texting is switched on, the page says a coordinator will confirm, instead of promising a text.
 
+## Phone web app
+
+`/app` is a web app for phones that does the same jobs as the phone line, for people who'd rather tap than talk. It can be installed to the home screen like a normal app (it's a PWA: a web page with an install manifest and a service worker).
+
+- **Restaurants** post a donation and follow its status: finding a volunteer, volunteer confirmed, delivered.
+- **Shelters** keep their capacity, needs, food rules and receiving hours current, and see what's coming to them.
+- **Volunteers** set their neighbourhoods and weekly hours, accept or pass on the pickup they've been offered, and mark it delivered. Until texting is approved, this is how a volunteer sees an offer at all.
+
+Everything goes through the same code as a call: `book_donation()`, the same matching engine, and the same follow-up (`accept`, `offer_next`). The app only adds sign-in on top.
+
+How sign-in is kept safe, using only Python's standard library (`hungercue/app/security.py`):
+
+- Passwords are stored as salted scrypt hashes, never as text. scrypt is slow and memory-hungry on purpose, so a stolen database can't be cracked quickly.
+- The sign-in cookie is the account id plus a time, signed with HMAC and `SECRET_KEY`, so it can't be forged or edited. It's HttpOnly (page scripts can't read it), SameSite=Lax, Secure over https, and expires after 30 days.
+- A cookie issued before its account was created is refused. Account numbers can be reused after an account is deleted, and an old cookie must not open someone else's new account.
+- Every form carries a token derived from the visitor's own cookie, and must come from our own pages (Origin check), so other websites can't submit forms as a signed-in user (CSRF).
+- Sign-in is limited to 10 tries per 15 minutes per connection and per phone number. A wrong number and a wrong password get the same message and take the same time, so the page can't be used to find out who has an account.
+- Anyone could type someone else's phone number into the sign-up form. So if that number already has records (from a phone call), the account waits until a coordinator approves it on the dashboard. A new number has nothing to see and starts straight away. Once texting is approved, sign-up can send a one-time code instead.
+- Pages send a strict Content Security Policy (no inline scripts), can't be framed by other sites, and aren't cached, so a shared phone's back button can't show someone's pickups after they sign out. The offline page and styles are the only things the service worker stores.
+
 ## Coordinator dashboard
 
-`/dashboard` (HTTP Basic login): the day's pickups and match status, recent calls with transcripts and stereo recordings (caller left, agent right), the SMS log, a stacked chart of where each reply's response time went, and a button to re-optimize the day's matches.
+`/dashboard` (HTTP Basic login): the day's pickups and match status, recent calls with transcripts and stereo recordings (caller left, agent right), the SMS log, a stacked chart of where each reply's response time went, a button to re-optimize the day's matches, and web app accounts waiting for approval.
 
 ## Privacy
 
@@ -152,7 +192,7 @@ Because the form is public and has no login, it has two simple guards against ab
 
 ```
 hungercue/
-  main.py              FastAPI routes: /voice, /media, /sms, /voicemail, /dashboard, public pages
+  main.py              FastAPI routes: /voice, /media, /sms, /voicemail, /dashboard, /app, public pages
   booking.py           saving a donation, shared by the phone agent and the web form
   services.py          builds and wires all real services at startup
   pipeline/            CallSession (the per-call orchestrator), latency, cost
@@ -165,6 +205,7 @@ hungercue/
   privacy/             30-day audio retention
   dashboard/           coordinator pages
   web/                 public home page and online donation form
+  app/                 phone web app: sign-in, role screens, install files
   db/, state/          Postgres models and queries, Redis call state
 evals/                 100-call evaluation suite
 tests/                 pytest suite (all external services faked)
@@ -178,7 +219,8 @@ About five minutes. The phone line has to reach your server first: either the de
 2. **A restaurant call.** Call the number and say something like: *"Hi, this is Fresh Bowl at 162 Graham Avenue. We have about 30 servings of rice and beans, can someone pick up between 4 and 6 today?"* While the agent is reading the details back, cut in with *"actually, make it 40"*. It stops mid-word, and its next sentence uses 40.
 3. **Dashboard.** Open `/dashboard` (password from `.env`). Show the call with its transcript and stereo recording (caller left, agent right), the pickup it booked with the shelter and volunteer it was matched to, and the latency chart that splits each reply into speech-to-text, LLM and text-to-speech time.
 4. **A volunteer call.** Call again: *"I'm a volunteer, I'm free Mondays and Tuesdays from 10 to 4 around Park Slope."* Refresh the dashboard: the availability is updated and used for the next match.
-5. **No phone handy?** `.venv/bin/python -m evals.run --suite dry` runs three simulated calls through the real pipeline (about $0.20 of API use). Open the `report.md` it writes.
+5. **The web app.** Open `/app` on a phone (or a narrow browser window), sign up as a restaurant and post a donation. Sign up as the volunteer it was offered to and accept it; the restaurant's screen then shows "Volunteer confirmed".
+6. **No phone handy?** `.venv/bin/python -m evals.run --suite dry` runs three simulated calls through the real pipeline (about $0.20 of API use). Open the `report.md` it writes.
 
 ## Deploying (Fly.io)
 

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}New donation · HungerCue{% endblock %}
+{% block body %}
+<h1 class="page-title">New donation</h1>
+<form method="post" action="/app/donate" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if errors and not errors.form %}<p class="alert" role="alert">Please fix the fields marked below.</p>{% endif %}
+
+  <section class="card">
+    <h2 class="card-title">The food</h2>
+    {% with name="items", label="What is it?", placeholder="Sandwiches, bagels, rice and beans" %}{% include "_field.html" %}{% endwith %}
+    <div class="two">
+      {% with name="quantity", label="How much?", placeholder="3 trays" %}{% include "_field.html" %}{% endwith %}
+      {% with name="servings", label="Servings", hint="(about)", inputmode="numeric", placeholder="40" %}{% include "_field.html" %}{% endwith %}
+    </div>
+    <fieldset class="field">
+      <legend>What's in it? <span class="hint">(helps us pick the right shelter)</span></legend>
+      {% with field="tags", options=food_tags, chosen=tags %}{% include "_chips.html" %}{% endwith %}
+    </fieldset>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Pickup time</h2>
+    <div class="field">
+      <label for="date">Day</label>
+      <input id="date" name="date" type="date" min="{{ min_date }}" max="{{ max_date }}" value="{{ form.get('date', min_date) }}"
+             {% if errors.date %}aria-invalid="true"{% endif %}>
+      {% if errors.date %}<p class="err">{{ errors.date }}</p>{% endif %}
+    </div>
+    <div class="two">
+      <div class="field"><label for="start">Ready from</label><input id="start" name="start" type="time" value="{{ form.get('start', '') }}" {% if errors.start %}aria-invalid="true"{% endif %}></div>
+      <div class="field"><label for="end">Until</label><input id="end" name="end" type="time" value="{{ form.get('end', '') }}" {% if errors.start %}aria-invalid="true"{% endif %}></div>
+    </div>
+    {% if errors.start %}<p class="err">{{ errors.start }}</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <details class="where" {% if not has_address or errors.business_name or errors.contact_name or errors.address %}open{% endif %}>
+      <summary>
+        <span class="where-text">{{ icon("pin") }}<span><span class="stop-label">Pick up from</span><strong>{{ form.get("address") or "Add your address" }}</strong></span></span>
+        <span class="link">Change</span>
+      </summary>
+      {% with name="business_name", label="Business name", autocomplete="organization" %}{% include "_field.html" %}{% endwith %}
+      {% with name="contact_name", label="Who should the volunteer ask for?", autocomplete="name" %}{% include "_field.html" %}{% endwith %}
+      {% with name="address", label="Pickup address", autocomplete="street-address", placeholder="200 W 112th St" %}{% include "_field.html" %}{% endwith %}
+    </details>
+    <div class="field">
+      <label for="notes">Notes for the volunteer <span class="hint">(optional)</span></label>
+      <textarea id="notes" name="notes" rows="2" placeholder="Side door, ask for Ana">{{ form.get('notes', '') }}</textarea>
+    </div>
+  </section>
+
+  <button type="submit" class="btn btn-primary">Post donation</button>
+</form>
+{% endblock %}

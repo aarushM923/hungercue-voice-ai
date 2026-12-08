@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="empty big">
+  <span class="empty-icon">{{ icon("phone") }}</span>
+  <h1>You're offline</h1>
+  <p>Reconnect to see your pickups. Phone calls still work without internet.</p>
+  <a class="btn btn-primary" href="tel:{{ phone }}">Call {{ phone_display }}</a>
+</div>
+{% endblock %}

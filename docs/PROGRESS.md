@@ -91,6 +91,15 @@ Owner approved. Tagged the old Flask app as `v1-flask` (commit 273d28f), then me
 ### After the merge (Dec 7 2026)
 Fixes from live calls 5 and 6: `update_volunteer` now needs `confirmed_by_caller=true` (the agent must read the details back first, as for donations), and refuses places outside New York City such as New Jersey or Jersey City, while still accepting Long Island City and misheard NYC names. Checked with 4 simulated volunteer calls (`only-20261207-222620`, $0.24): all 4 completed and all read the details back before saving.
 
+### Phone web app (Dec 7 2026)
+Added `/app`, an installable web app for phones: restaurants post donations and follow their status, shelters update capacity, needs and hours, volunteers set availability and accept, pass on or complete their offered pickup. It uses the same booking, matching and follow-up code as the phone line. Sign-in is phone number and password (scrypt hashes, HMAC-signed cookies, form tokens, rate limits). Accounts for numbers that already have records wait for coordinator approval on the dashboard. Checked in the browser at phone size: sign-up, a donation matched to a demo shelter and volunteer, the waiting page, and the volunteer accepting the offer.
+
+Also archived the old `hunger-cue-agent` repository on GitHub (owner's choice).
+
+Then redesigned it at the owner's request: each role now has two tabs at the bottom of the screen (for example a volunteer's Pickups and Availability), pickup cards show the route from restaurant to shelter, choices are tap-to-toggle chips and switches, times read "Tomorrow · 3 – 5 PM", and light and dark themes were both checked at phone size.
+
+Then gave it the "market fresh" colours the owner picked (cream, forest green, tomato orange, solid role tiles) and dropped dark mode, so it looks the same on every phone. Added five phone screenshots to the README, taken from a separate demo database with made-up people only. Fixed a sign-in bug found while taking them: a cookie from a deleted account could open a newer account that reused the same number. Cookies older than their account are now refused, with a test.
+
 ## Next
 - Phase 6 (optional): host on Fly.io only when someone needs the number to work around the clock (owner's call, Dec 7: not yet).
 - Biggest known gap: latency. The LLM's first token (490 ms median) alone is over half the 800 ms budget.

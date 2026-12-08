@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="empty big">
+  <span class="empty-icon">{{ icon("clock") }}</span>
+  <h1>Almost there, {{ account.name|first_name }}</h1>
+  <p>We already have records for <span class="nowrap">{{ account.phone|phone }}</span> from an earlier call. To keep them private, a coordinator will confirm this account is yours, usually within a day.</p>
+  <a class="btn btn-primary" href="tel:{{ phone }}">{{ icon("phone") }} Call us now instead</a>
+</div>
+{% endblock %}
