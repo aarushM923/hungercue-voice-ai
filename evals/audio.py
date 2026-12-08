@@ -33,8 +33,14 @@ def make_noise(kind: str, n: int, rng: np.random.Generator) -> np.ndarray:
     t = np.arange(n) / SAMPLE_RATE
     if kind == "kitchen":
         x = rng.normal(0, 1, n) * 0.6
-        for _ in range(max(1, n // SAMPLE_RATE)):  # ~1 clatter per second
-            at, length = rng.integers(0, max(1, n - 400)), int(rng.integers(80, 400))
+        # About one clatter per second, at random. A Poisson count works for any
+        # length: a 20 ms background frame usually gets none. (The old version added
+        # at least one per chunk, i.e. 50 a second in 20 ms frames, and a 400-sample
+        # burst didn't fit a 160-sample frame, which crashed the simulated phone line
+        # and stalled every kitchen-noise call: eval call S082, Dec 2026.)
+        for _ in range(rng.poisson(n / SAMPLE_RATE)):
+            at = int(rng.integers(0, n))
+            length = min(int(rng.integers(80, 400)), n - at)  # a burst can't run past the end
             x[at:at + length] += rng.normal(0, 3, length) * np.exp(-np.arange(length) / 60)
     elif kind == "street":
         x = _lowpass(rng.normal(0, 1, n), 0.02) * 6

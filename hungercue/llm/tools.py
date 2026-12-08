@@ -187,11 +187,22 @@ async def update_shelter(ctx: ToolContext, **a: Any) -> dict[str, Any]:
     for key in ("receiving_start", "receiving_end"):
         if a.get(key) is not None and not _valid_hhmm(a[key]):
             return {"ok": False, "error": f"{key} must be HH:MM."}
+    # A shelter we've never heard of needs a name and a street address: without the
+    # address, matching can't work out travel times and volunteers can't find it.
+    # The prompt asks for both, but in the Dec 2026 smoke run the model skipped the
+    # address for 3 of 5 new shelters, so the rule is enforced here, in code. The
+    # error goes back to the model, which then asks the caller.
+    phone = normalize_phone(ctx.state.from_number) or f"unknown:{ctx.state.call_sid}"
+    existing = await ctx.repo.shelter_by_phone(phone)
+    missing = [label for key, label in (("name", "the shelter's name"), ("address", "its street address"))
+               if not a.get(key) and not (existing and getattr(existing, key))]
+    if missing:
+        return {"ok": False, "error": f"New shelter: ask for {' and '.join(missing)} before saving."}
     lat, lon = await _geo(ctx, a.get("address"))
     fields = {**a, "needs": [n.lower() for n in a.get("needs") or []] or None,
               "dietary_restrictions": [d.lower() for d in a.get("dietary_restrictions") or []] or None,
               "lat": lat, "lon": lon, "language": ctx.state.language}
-    shelter = await ctx.repo.upsert_shelter(normalize_phone(ctx.state.from_number) or f"unknown:{ctx.state.call_sid}", **fields)
+    shelter = await ctx.repo.upsert_shelter(phone, **fields)
     await _record_outcome(ctx, "shelter", "shelter_updated")
     if ctx.on_directory_update:
         await ctx.on_directory_update("shelter", {**a, "id": shelter.id})

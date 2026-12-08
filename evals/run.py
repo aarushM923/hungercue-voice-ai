@@ -118,7 +118,9 @@ async def main(args: argparse.Namespace) -> int:
             call_date = now_local(settings.timezone)
             task = asyncio.create_task(run_scenario(s, services_factory, brain, caller_tts, repo, call_date))
             # Watchdog: one stuck call must not hold up (or lose) the other 99.
-            if not await settle(task, CALL_WATCHDOG_S):
+            await asyncio.wait({task}, timeout=CALL_WATCHDOG_S)
+            if not task.done():
+                await settle(task, 0)  # cancel it; settle() never waits long for that
                 r = await failed_result(s, repo, call_date, "watchdog: call stuck, abandoned")
             elif task.cancelled() or task.exception() is not None:
                 err = "cancelled" if task.cancelled() else f"{type(task.exception()).__name__}: {task.exception()}"

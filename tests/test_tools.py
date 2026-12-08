@@ -62,7 +62,7 @@ async def test_update_shelter_and_hook(repo: Repo) -> None:
         seen.append((kind, data["capacity"]))
 
     ctx = ctx_for(repo, "+12125550111", on_directory_update=hook)
-    args = {"name": "Hope House", "contact_name": None, "address": "", "capacity": 60, "needs": ["Produce"],
+    args = {"name": "Hope House", "contact_name": None, "address": "5 Elm St", "capacity": 60, "needs": ["Produce"],
             "dietary_restrictions": ["Halal"], "receiving_start": "10:00", "receiving_end": "18:00"}
     assert (await call(ctx, "update_shelter", args))["ok"]
     s = (await repo.active_shelters())[0]
@@ -71,6 +71,20 @@ async def test_update_shelter_and_hook(repo: Repo) -> None:
     # A successful save settles the caller type, which the background guess can't override.
     assert ctx.state.caller_type == "shelter" and ctx.state.caller_type_confirmed
     assert not (await call(ctx, "update_shelter", {**args, "receiving_start": "10am"}))["ok"]
+
+
+async def test_new_shelter_must_give_name_and_address(repo: Repo) -> None:
+    ctx = ctx_for(repo, "+12125550133")
+    args = {"name": "Hope House", "contact_name": None, "address": "", "capacity": 60, "needs": ["produce"],
+            "dietary_restrictions": [], "receiving_start": "10:00", "receiving_end": "18:00"}
+    r = await call(ctx, "update_shelter", args)
+    assert not r["ok"] and "street address" in r["error"] and "name" not in r["error"]
+    assert await repo.shelter_by_phone("+12125550133") is None  # nothing half-saved
+    assert (await call(ctx, "update_shelter", {**args, "address": "5 Elm St"}))["ok"]
+    # Once on file, a later update doesn't need to repeat them.
+    assert (await call(ctx, "update_shelter", {**args, "name": None, "address": None, "capacity": 40}))["ok"]
+    s = await repo.shelter_by_phone("+12125550133")
+    assert s.address == "5 Elm St" and s.name == "Hope House" and s.capacity == 40
 
 
 async def test_update_volunteer_drops_bad_slots(repo: Repo) -> None:

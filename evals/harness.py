@@ -266,6 +266,23 @@ SHUTDOWN_GRACE_S = 20.0  # time a session gets to stop by itself after the calle
 CANCEL_GRACE_S = 5.0  # extra time after cancelling it
 
 
+async def line_event(event: asyncio.Event, line_task: asyncio.Task[None]) -> None:
+    """Wait for an utterance event, but fail at once if the simulated phone line died.
+
+    Utterance events are set by the line's frame loop. If that loop crashes, the
+    event never comes; a plain event.wait() then hung forever (eval call S082).
+    """
+    if event.is_set():
+        return
+    waiter = asyncio.ensure_future(event.wait())
+    await asyncio.wait({waiter, line_task}, return_when=asyncio.FIRST_COMPLETED)
+    if waiter.done():
+        return
+    waiter.cancel()
+    cause = None if line_task.cancelled() else line_task.exception()
+    raise RuntimeError(f"simulated phone line stopped: {cause!r}") from cause
+
+
 async def settle(task: asyncio.Task[Any], grace_s: float, cancel_grace_s: float = CANCEL_GRACE_S) -> bool:
     """Wait for `task` to end; cancel it if it doesn't. Never waits longer than both graces.
 
@@ -321,14 +338,20 @@ async def run_scenario(
     caller_chars = 0
     deadline = started + max_seconds
 
-    async def speak(text: str) -> Utterance:
+    async def prepare(text: str) -> list[bytes]:
         nonlocal caller_chars
         frames, chars = await synthesize_frames(caller_tts, text, scenario, rng)
         caller_chars += chars
+        return frames
+
+    def say(text: str, frames: list[bytes]) -> Utterance:
         utt = line.say(frames)
         if on_utterance is not None:
             asyncio.create_task(on_utterance(text, utt))
         return utt
+
+    async def speak(text: str) -> Utterance:
+        return say(text, await prepare(text))
 
     try:
         interrupted = False
@@ -345,7 +368,7 @@ async def run_scenario(
                 break
             answer_after = session.turn_index
             utt = await speak(text)
-            await utt.ended.wait()
+            await line_event(utt.ended, pump_task)
             # Client-side voice-to-voice: wait for the first agent audio after we stopped talking.
             while twilio.first_media_after(utt.ended_at) is None and loop.time() - utt.ended_at < AGENT_SILENT_TIMEOUT_S:
                 await asyncio.sleep(0.01)
@@ -355,22 +378,30 @@ async def run_scenario(
             replies += 1
 
             if c.interrupt and not interrupted and replies >= 2 and first is not None:
+                # Get the interjection's audio ready BEFORE the moment to cut in. Asking
+                # for it at that moment added a few hundred ms, so a short agent sentence
+                # had often finished before the caller started: an "interruption" of
+                # nobody, which was scored as a failed barge-in (smoke run, Dec 2026).
+                words = INTERJECTIONS[scenario.language]
+                frames2 = await prepare(words)
                 await asyncio.sleep(max(0.0, first + INTERRUPT_AFTER_S - loop.time()))
                 if twilio.playing():
                     interrupted = True
-                    words = INTERJECTIONS[scenario.language]
                     brain.note_said(words)
                     answer_after = session.turn_index  # the agent should now answer the interjection
-                    utt2 = await speak(words)
-                    await utt2.started.wait()
+                    utt2 = say(words, frames2)
+                    await line_event(utt2.started, pump_task)
                     t0 = utt2.started_at
-                    while not any(x >= t0 for x in twilio.clears) and loop.time() - t0 < 2 * BARGE_IN_OK_S:
-                        await asyncio.sleep(0.01)
-                    cleared = next((x for x in twilio.clears if x >= t0), None)
-                    reaction = round((cleared - t0) * 1000, 1) if cleared is not None else None
-                    result.barge_ins.append({"reaction_ms": reaction,
-                                             "success": reaction is not None and reaction <= BARGE_IN_OK_S * 1000})
-                    await utt2.ended.wait()
+                    # Only a real interruption counts: the agent must still have been
+                    # talking when the caller's first frame went out.
+                    if twilio.play_end > t0:
+                        while not any(x >= t0 for x in twilio.clears) and loop.time() - t0 < 2 * BARGE_IN_OK_S:
+                            await asyncio.sleep(0.01)
+                        cleared = next((x for x in twilio.clears if x >= t0), None)
+                        reaction = round((cleared - t0) * 1000, 1) if cleared is not None else None
+                        result.barge_ins.append({"reaction_ms": reaction,
+                                                 "success": reaction is not None and reaction <= BARGE_IN_OK_S * 1000})
+                    await line_event(utt2.ended, pump_task)
     except Exception as e:  # one broken call shouldn't sink a 100-call run; it's recorded
         log.exception("scenario %s failed", scenario.id)
         result.error = f"{type(e).__name__}: {e}"

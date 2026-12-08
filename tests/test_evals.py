@@ -12,7 +12,7 @@ import pytest
 from evals import report
 from evals.audio import FRAME, background_frame, degrade, make_noise, mulaw_frames, rms
 from evals.caller import HANGUP, ScriptedCaller, persona_prompt
-from evals.harness import caller_speech, failed_result, is_transient, run_scenario, settle
+from evals.harness import caller_speech, failed_result, is_transient, line_event, run_scenario, settle
 from evals.scenarios import Conditions, Scenario, generate, load, smoke_subset
 from evals.score import (
     address_ok, completed, keywords_ok, numbers_in, score_restaurant, score_shelter, score_volunteer, street_key,
@@ -360,3 +360,32 @@ async def test_failed_call_counts_every_field_as_missed(repo: Repo) -> None:
     r = await failed_result(s, repo, CALL_DATE, "watchdog: call stuck, abandoned")
     assert r.error.startswith("watchdog") and not r.completed
     assert r.fields and not any(f["ok"] for f in r.fields)
+
+
+# ---------------------------------------------------------------- kitchen noise and a dead phone line
+
+def test_every_noise_type_works_in_20_ms_frames() -> None:
+    # Regression for eval call S082: kitchen clatter longer than a 160-sample frame
+    # crashed background_frame, which silently killed the simulated phone line.
+    for noise in ("kitchen", "street", "cafe", "none"):
+        for seed in range(100):  # every scenario's seed
+            rng = np.random.default_rng(seed)
+            for _ in range(50):
+                assert len(background_frame(noise, 20.0, rng)) == FRAME
+
+
+def test_kitchen_clatter_is_about_once_a_second() -> None:
+    rng = np.random.default_rng(1)
+    minute = np.concatenate([make_noise("kitchen", FRAME, rng) for _ in range(3000)])  # 60 s of 20 ms frames
+    loud_frames = sum(np.abs(minute[i:i + FRAME]).max() > 4 for i in range(0, len(minute), FRAME))
+    assert 20 < loud_frames < 120  # roughly one burst a second, not fifty
+
+
+async def test_dead_phone_line_fails_fast_instead_of_hanging() -> None:
+    async def crashing_line() -> None:
+        raise ValueError("operands could not be broadcast together")
+
+    line = asyncio.create_task(crashing_line())
+    never = asyncio.Event()
+    with pytest.raises(RuntimeError, match="simulated phone line stopped"):
+        await asyncio.wait_for(line_event(never, line), 2)

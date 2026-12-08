@@ -140,6 +140,7 @@ class CallSession:
         self.stt_task: asyncio.Task[None] | None = None
         self.false_starts = 0  # replies taken back because the caller was still talking
         self.awaiting_more_words = False
+        self.reply_stopped = False  # set by barge-in so the cancelled reply sends no more audio
         self.stt_reconnects = 0  # fresh Deepgram connections opened after a mid-call failure
         self.response_task: asyncio.Task[None] | None = None
         self.awaiting_mark: str | None = None  # final mark of the last reply, not yet echoed
@@ -328,13 +329,21 @@ class CallSession:
             self.current_timer.interrupted = True
         if self.ctx is not None:
             self.ctx.pending_action = ""  # caller has more to say; don't hang up or transfer yet
+        # Stop the audio FIRST: no more chunks from the reply, and Twilio drops what
+        # it has queued. The reply's bookkeeping (database writes) can finish after.
+        self.reply_stopped = True
+        if self.response_task is not None and not self.response_task.done():
+            self.response_task.cancel()
+        if not false_start:
+            await self.send(ts.clear_message(self.stream_sid))
         await self._cancel_response()
         if false_start and await self._undo_unheard_turn():
-            # Nothing reached Twilio, so there is nothing to clear and, from the
+            # Nothing reached Twilio, so there was nothing to clear and, from the
             # caller's side, no interruption happened at all.
             self.sentence_marks = []
             return
-        await self.send(ts.clear_message(self.stream_sid))
+        if false_start:
+            await self.send(ts.clear_message(self.stream_sid))
         self.metrics.barge_ins.append(BargeIn(caller_started, self.now()))
         self.recorder.clear()
         self.awaiting_mark = None
@@ -539,6 +548,7 @@ class CallSession:
 
     def _start_response(self, pieces: AsyncIterator[str], timer: TurnTimer | None, log_text: bool) -> None:
         self.current_timer = timer
+        self.reply_stopped = False
         self.sentence_marks = []
         self.last_turn = None
         self.last_turn_id = None
@@ -590,6 +600,8 @@ class CallSession:
                 self.sentence_marks.append((name, piece))
                 sent_audio = False
                 while (chunk := await q.get()) is not None:
+                    if self.reply_stopped:
+                        return  # barge-in: a cancelled reply must not send audio after the clear
                     if timer is not None and timer.t_first_audio is None:
                         timer.t_first_audio = self.now()
                     await self.send(ts.media_message(self.stream_sid, chunk))
