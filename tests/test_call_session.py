@@ -468,3 +468,26 @@ async def test_stt_closed_by_deepgram_reconnects(repo: Repo, tmp_path: Path) -> 
     await h.caller_says("I have bagels")
     await until(lambda: h.session.turn_index == 1)
     await h.hang_up()
+
+
+async def test_agent_is_busy_from_the_moment_a_turn_starts(repo: Repo, tmp_path: Path, monkeypatch) -> None:
+    # Regression (Dec 7 2026): the caller's line was saved to the database before
+    # the reply task existed. During that write agent_busy() was False, so a caller
+    # who resumed talking right then was not treated as interrupting.
+    real_add = repo.add_transcript
+
+    async def slow_add(call_sid: str, role: str, text: str) -> None:
+        await asyncio.sleep(0.2)  # a slow database, e.g. Postgres over the network
+        await real_add(call_sid, role, text)
+
+    monkeypatch.setattr(repo, "add_transcript", slow_add)
+    h = Harness(repo, tmp_path, [text_chunks("Great, what food do you have today? ")])
+    await h.start()
+    await h.play_out()
+    await h.caller_says("I want to donate some bagels")
+    await until(lambda: h.session.turn_index == 1, timeout=5)
+    assert h.session.agent_busy()  # the reply is already running while the write is in flight
+    await h.reply_done()
+    await h.hang_up()
+    call = await repo.get_call("CA1")
+    assert [t["role"] for t in call.transcript][-2:] == ["caller", "agent"]  # order kept

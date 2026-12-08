@@ -146,6 +146,7 @@ class CallSession:
         self.reply_stopped = False  # set by barge-in so the cancelled reply sends no more audio
         self.stt_reconnects = 0  # fresh Deepgram connections opened after a mid-call failure
         self.response_task: asyncio.Task[None] | None = None
+        self.caller_line_saved: asyncio.Task[None] | None = None  # latest caller transcript write
         self.awaiting_mark: str | None = None  # final mark of the last reply, not yet echoed
         self.mark_counter = 0
         # One mark per sentence: Twilio echoes a mark once the audio before it has
@@ -380,6 +381,10 @@ class CallSession:
         self.pending_parts.insert(0, fragment)
         self.awaiting_more_words = True  # don't reply to the fragment alone; see maybe_trigger
         self.false_starts += 1
+        if self.caller_line_saved is not None:
+            # start_turn saves the caller's line while the reply is already running.
+            # Wait for that write, or we could delete the line before this one.
+            await asyncio.wait({self.caller_line_saved})
         await self.s.repo.drop_last_caller_line(self.state.call_sid)
         log.info("false start on %s: caller kept talking, turn merged", self.state.call_sid)
         return True
@@ -503,8 +508,15 @@ class CallSession:
             self.pending_parts = []
         self._update_language(text)
         self.state.messages.append({"role": "user", "content": text})
-        await self.s.repo.add_transcript(self.state.call_sid, "caller", text)
+        # Start the reply BEFORE saving the caller's line to the database. Two reasons:
+        # the write no longer delays the LLM request, and there is no gap between
+        # "turn started" and "reply running". In that gap agent_busy() was False, so a
+        # caller who resumed talking right then wasn't treated as interrupting, and the
+        # agent talked over them (found as a flaky test, Dec 7 2026).
         self._start_response(self.agent.respond(self.state.messages), timer=timer, log_text=True)
+        self.caller_line_saved = asyncio.create_task(
+            self.s.repo.add_transcript(self.state.call_sid, "caller", text))
+        await self.caller_line_saved
         if self.s.classifier is not None and not self.state.caller_type_confirmed:
             # Runs alongside the reply, not before it: the caller never waits on it.
             task = asyncio.create_task(self._classify())
@@ -640,6 +652,8 @@ class CallSession:
     async def _after_reply(self, text: str, timer: TurnTimer | None) -> None:
         try:
             if text.strip():
+                if self.caller_line_saved is not None:
+                    await asyncio.wait({self.caller_line_saved})  # keep caller, then agent order
                 await self.s.repo.add_transcript(self.state.call_sid, "agent", text)
             if timer is not None:
                 breakdown = timer.breakdown()
