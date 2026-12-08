@@ -3,50 +3,69 @@
    inputs (smaller makes iPhones zoom in). Light and dark themes share the
    same variable names, so every rule below works in both. */
 
+/* Colours: "market fresh". Cream paper, deep forest green for the brand,
+   tomato orange for the one main action on each screen, and three bright
+   solid tiles (green, orange, pink) that tell the three roles apart.
+   Every text colour here was checked for at least 4.5:1 contrast. */
 :root {
   color-scheme: light dark;
-  --bg: #f5f4ef;
+  --bg: #fff8ef;
   --surface: #ffffff;
-  --surface-2: #faf9f5;
-  --ink: #161614;
-  --ink-2: #5b5a54;
-  --ink-3: #6f6d66; /* darkest grey that still reads as "quiet"; 4.6:1 on the page background */
-  --line: #e4e2da;
-  --green: #1f7a4d;
+  --surface-2: #fcf8f2;
+  --ink: #1c1917;
+  --ink-2: #57534e;
+  --ink-3: #6b645c;
+  --line: #ecdfcc;
+  --green: #157347;
   --green-ink: #ffffff;
-  --green-soft: #e4f1e8;
-  --green-deep: #135235;
-  --amber: #94570a;
-  --amber-soft: #fbeedb;
+  --green-soft: #dcf3e4;
+  --green-deep: #0f5132;
+  --forest: #0f5132;       /* the big green band on the start page */
+  --forest-ink: #fff8ef;
+  --accent: #d63c12;       /* tomato: main buttons */
+  --accent-ink: #ffffff;
+  --amber: #9a5b06;
+  --amber-soft: #fdecc8;
   --blue: #1d5fa8;
-  --blue-soft: #e4edf9;
-  --rose: #a8324a;
-  --rose-soft: #fae8ec;
+  --blue-soft: #dbe8fb;
+  --rose: #be185d;
+  --rose-soft: #fce4ef;
   --red: #b42318;
-  --shadow: 0 1px 2px rgba(22, 22, 20, 0.04), 0 6px 20px rgba(22, 22, 20, 0.05);
+  /* Solid role tiles with white icons. */
+  --tile-green: #1f9d55;
+  --tile-orange: #ea580c;
+  --tile-pink: #db2777;
+  --shadow: 0 1px 2px rgba(60, 40, 10, 0.05), 0 8px 24px rgba(60, 40, 10, 0.07);
   --radius: 18px;
 }
 @media (prefers-color-scheme: dark) {
+  /* Dark mode keeps the same bright tiles and buttons; the background is a
+     deep green-black, and the soft tints are mixed from the bright colour
+     so they stay colourful instead of turning muddy. */
   :root {
-    --bg: #0e100f;
-    --surface: #171a18;
-    --surface-2: #1d201e;
-    --ink: #f1f0ec;
-    --ink-2: #b6b5ad;
-    --ink-3: #85847d;
-    --line: #2a2e2b;
-    --green: #4cc38a;
-    --green-ink: #06140d;
-    --green-soft: #15301f;
-    --green-deep: #8fe0b6;
-    --amber: #f0b45a;
-    --amber-soft: #2e2412;
-    --blue: #8ab8f2;
-    --blue-soft: #15233a;
-    --rose: #f293a8;
-    --rose-soft: #35151d;
-    --red: #f97066;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --bg: #0f1411;
+    --surface: #18201b;
+    --surface-2: #1f2923;
+    --ink: #f3efe6;
+    --ink-2: #c4bfb4;
+    --ink-3: #9a958c;
+    --line: #2c3830;
+    --green: #5fd894;
+    --green-ink: #06200f;
+    --green-soft: color-mix(in srgb, #5fd894 18%, #18201b);
+    --green-deep: #a6efc5;
+    --forest: #164a31;
+    --forest-ink: #fff8ef;
+    --accent: #ff6b3d;
+    --accent-ink: #2a0c02;
+    --amber: #fbbf4a;
+    --amber-soft: color-mix(in srgb, #fbbf4a 18%, #18201b);
+    --blue: #8cbcff;
+    --blue-soft: color-mix(in srgb, #8cbcff 18%, #18201b);
+    --rose: #ff8fb8;
+    --rose-soft: color-mix(in srgb, #ff8fb8 18%, #18201b);
+    --red: #ff8a80;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
   }
 }
 
@@ -132,9 +151,9 @@ h3 { font-size: 18px; line-height: 1.3; margin: 8px 0 2px; letter-spacing: -0.01
 .card-title { margin: 0 0 4px; text-transform: none; letter-spacing: -0.01em; font-size: 17px; color: var(--ink); }
 
 .cta { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: var(--radius);
-       background: var(--green); color: var(--green-ink); text-decoration: none; box-shadow: var(--shadow); }
+       background: var(--accent); color: var(--accent-ink); text-decoration: none; box-shadow: var(--shadow); }
 .cta-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; flex: none;
-            background: color-mix(in srgb, var(--green-ink) 18%, transparent); }
+            background: rgba(255, 255, 255, 0.24); }
 .cta-text { display: flex; flex-direction: column; flex: 1; }
 .cta-text strong { font-size: 18px; letter-spacing: -0.01em; }
 .cta-text span { font-size: 14px; opacity: 0.85; }
@@ -164,7 +183,7 @@ h3 { font-size: 18px; line-height: 1.3; margin: 8px 0 2px; letter-spacing: -0.01
                 border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line);
                 color: var(--ink); text-decoration: none; }
 .summary-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; flex: none;
-                background: var(--blue-soft); color: var(--blue); }
+                background: var(--tile-green); color: #fff; }
 .summary-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .summary-text strong { font-size: 15px; }
 .summary-text span { font-size: 13px; color: var(--ink-2); }
@@ -228,9 +247,12 @@ h3 { font-size: 18px; line-height: 1.3; margin: 8px 0 2px; letter-spacing: -0.01
 
 /* ---------- start and sign-up ---------- */
 
-.hero { text-align: center; padding: 20px 4px 8px; }
-.hero img { border-radius: 18px; box-shadow: var(--shadow); }
+/* The start page opens on a deep green band with cream text. */
+.hero { text-align: center; padding: 28px 20px 26px; border-radius: 24px;
+        background: var(--forest); color: var(--forest-ink); box-shadow: var(--shadow); }
+.hero img { border-radius: 18px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest-ink) 85%, transparent); }
 .hero h1 { margin: 16px 0 8px; font-size: 32px; }
+.hero .lede { color: color-mix(in srgb, var(--forest-ink) 85%, transparent); margin: 0; }
 .role-list { display: grid; gap: 10px; margin: 24px 0 4px; }
 .role-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--radius);
              background: var(--surface); border: 1px solid var(--line); color: var(--ink); text-decoration: none;
@@ -239,9 +261,9 @@ h3 { font-size: 18px; line-height: 1.3; margin: 8px 0 2px; letter-spacing: -0.01
 .role-text strong { font-size: 17px; }
 .role-text span { font-size: 14px; color: var(--ink-2); }
 .role-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; flex: none; }
-.role-restaurant { background: var(--green-soft); color: var(--green); }
-.role-shelter { background: var(--blue-soft); color: var(--blue); }
-.role-volunteer { background: var(--rose-soft); color: var(--rose); }
+.role-restaurant { background: var(--tile-green); color: #fff; }
+.role-shelter { background: var(--tile-orange); color: #fff; }
+.role-volunteer { background: var(--tile-pink); color: #fff; }
 
 .role-pick { display: grid; gap: 8px; }
 fieldset.field + .card { margin-top: 16px; }
@@ -325,7 +347,7 @@ details.where + .field { margin-top: 18px; padding-top: 16px; border-top: 1px so
 .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px;
        margin-top: 16px; padding: 12px 18px; border-radius: 14px; border: 1.5px solid transparent;
        font: inherit; font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; }
-.btn-primary { background: var(--green); color: var(--green-ink); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
 .btn-primary:active { transform: translateY(1px); }
 .btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--line); }
 .actions .btn { margin-top: 12px; }

@@ -5,7 +5,7 @@
 // they hold someone's private pickups and a phone may be shared. Only the
 // public shell (styles, icons, the offline page) is stored, so that with no
 // signal the person sees "You're offline, call us" instead of a browser error.
-const CACHE = "hungercue-v2";
+const CACHE = "hungercue-v3";
 const SHELL = ["/app/offline", "/app/static/app.css", "/app/static/app.js", "/app/static/icon-192.png"];
 
 self.addEventListener("install", (event) => {
