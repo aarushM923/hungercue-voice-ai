@@ -49,3 +49,13 @@ def test_canonical_neighborhood_fixes_misheard_names() -> None:
     assert canonical_neighborhood("Williamsburgh") == "Williamsburg"
     assert canonical_neighborhood("Harlem") == "Harlem"  # already known: kept as said
     assert canonical_neighborhood("Atlantis") == "Atlantis"  # unknown and not close: kept
+
+
+def test_places_outside_new_york_city() -> None:
+    from hungercue.matching.geo import is_outside_nyc
+
+    for place in ["New Jersey", "New Jersey City", "Jersey City", "Hoboken", "long island", "Orange, NJ"]:
+        assert is_outside_nyc(place), place
+    # NYC places, including look-alikes and misheard names, are never blocked.
+    for place in ["Long Island City", "Park Slope", "Bethdy", "Harlem", "Jamaica", "Queens"]:
+        assert not is_outside_nyc(place), place

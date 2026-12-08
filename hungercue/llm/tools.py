@@ -21,7 +21,7 @@ from typing import Any
 
 from hungercue.booking import book_donation, safe_geocode
 from hungercue.db.repo import Repo
-from hungercue.matching.geo import canonical_neighborhood
+from hungercue.matching.geo import canonical_neighborhood, is_outside_nyc
 from hungercue.phone import normalize_phone
 from hungercue.state.session_store import CallState
 from hungercue.timeutil import now_local, parse_hhmm
@@ -93,6 +93,7 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         },
         "neighborhoods": STR_LIST,
         "has_car": {"type": ["boolean", "null"]},
+        "confirmed_by_caller": {"type": "boolean", "description": "True only if the caller said yes to the read-back"},
     }),
     _fn("transfer_to_human", "Transfer the call to a human coordinator.", {"reason": S}),
     _fn("take_voicemail", "Let the caller leave a voicemail for the coordinators.", {"reason": S}),
@@ -235,7 +236,17 @@ async def update_shelter(ctx: ToolContext, **a: Any) -> dict[str, Any]:
 
 
 async def update_volunteer(ctx: ToolContext, **a: Any) -> dict[str, Any]:
+    # Same rule as log_donation, enforced here because the prompt alone wasn't enough:
+    # live test call 6 (Dec 7 2026) saved a volunteer without reading anything back.
+    if not a.pop("confirmed_by_caller", False):
+        return {"ok": False, "error": "NOT SAVED. Read the details back to the caller, get a clear yes, then "
+                                      "call update_volunteer again with confirmed_by_caller=true."}
     a = _clean(a)
+    outside = [h for h in a.get("neighborhoods") or [] if is_outside_nyc(h)]
+    if outside:
+        return {"ok": False, "error": f"NOT SAVED. {', '.join(outside)} is outside New York City, and HungerCue "
+                                      "only serves NYC. Tell the caller, and ask if they could help in any NYC "
+                                      "neighborhood. If yes, save with those; if not, thank them and don't save."}
     slots = [s for s in a.get("availability") or [] if _valid_hhmm(s.get("start")) and _valid_hhmm(s.get("end"))]
     hoods = [canonical_neighborhood(h) for h in a.get("neighborhoods") or []]
     lat, lon = await _geo(ctx, f"{hoods[0]}, New York, NY" if hoods else None)
