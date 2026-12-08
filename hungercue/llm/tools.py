@@ -158,6 +158,12 @@ async def log_donation(ctx: ToolContext, **a: Any) -> dict[str, Any]:
         return {"ok": False, "error": "Need the pickup address."}
 
     phone = normalize_phone(ctx.state.from_number)
+    # Coordinators and volunteers need to know which restaurant this is. The model
+    # skipped the name on a Spanish call in the Dec 2026 smoke run, so it is enforced
+    # here for restaurants not on file yet (a returning one already has a name).
+    known = await ctx.repo.restaurant_by_phone(phone) if phone else None
+    if not a.get("business_name") and not (known and known.name):
+        return {"ok": False, "error": "Ask for the restaurant's name before saving."}
     pickup = await book_donation(
         ctx.repo,
         ctx.geocode,

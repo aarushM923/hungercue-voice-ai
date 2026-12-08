@@ -65,7 +65,10 @@ async def _close_quietly(stt: STTStream) -> None:
         await asyncio.wait_for(stt.close(), STT_CLOSE_TIMEOUT_S)
 
 
-STT_FAILURE_LINE = "Sorry, we're having technical trouble. Please leave a message after the tone."
+STT_FAILURE_LINE = {
+    "en": "Sorry, we're having technical trouble. Please leave a message after the tone.",
+    "es": "Lo sentimos, tenemos un problema técnico. Por favor deje un mensaje después del tono.",
+}
 
 
 @dataclass
@@ -220,7 +223,7 @@ class CallSession:
             self.stt = None
             self.ctx.pending_action = "voicemail"
             self.state.outcome = "voicemail"
-            self._start_response(self._fixed([STT_FAILURE_LINE]), timer=None, log_text=True)
+            self._start_response(self._fixed([STT_FAILURE_LINE["en"]]), timer=None, log_text=True)
             return
         self.stt_task = asyncio.create_task(self._read_stt())
         await repo.add_transcript(ev.call_sid, "agent", greet)
@@ -308,7 +311,8 @@ class CallSession:
         await self._cancel_response()
         self.ctx.pending_action = "voicemail"
         self.state.outcome = "voicemail"
-        self._start_response(self._fixed([STT_FAILURE_LINE]), timer=None, log_text=True)
+        line = STT_FAILURE_LINE.get(self.state.language, STT_FAILURE_LINE["en"])  # in the caller's language
+        self._start_response(self._fixed([line]), timer=None, log_text=True)
 
     def _background(self, coro: Coroutine[Any, Any, None]) -> None:
         """Run cleanup work without waiting for it; finish() still waits (briefly) for it."""

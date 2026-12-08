@@ -30,8 +30,18 @@ Owner asked for an app; agreed on a simple public page instead of a mobile app. 
 - From that run's database: S034 (restaurant, cafe noise, mumbling) failed because the house number "162" was misheard many ways and the agent read back a wrong address ten times without changing approach.
 - Latency: the LLM's first token is the largest stage (about 530 ms median). Moved the per-call details to the end of the system prompt so OpenAI's prompt cache covers the shared instructions from the first turn of every call (measured 360 ms cached vs 514 ms uncached).
 
+- Smoke run 2 (Dec 7, `smoke-20261207-192849`), before the turn-taking fixes: classification 95%, slot accuracy 89.2%, completion 95%, latency p50 1055 ms / p95 2196 ms (server), barge-in 71% (5 of 7), cost $0.061 per call, 1 errored call. One line per failure category:
+  - **S082 stuck (both runs):** kitchen clatter longer than a 20 ms frame crashed the simulated line's noise generator, so no audio ever reached the agent. Eval bug, fixed in `evals/audio.py`; the harness now fails fast if the line dies.
+  - **Shelter address missing (3 of 5):** the model skipped it despite the prompt. `update_shelter` now refuses to save a new shelter without a name and street address.
+  - **Barge-in "failures" (2 of 7):** the harness fetched the interjection audio only at the moment to cut in, so short agent sentences had finished before the caller spoke. Eval measurement bug: audio is now prepared in advance and only real interruptions count. Separately, barge-in now clears Twilio's audio before the reply's bookkeeping.
+  - **Business name:** one never asked (Spanish call), now enforced in `log_donation` for new restaurants; one misheard in cafe noise ("Harlan Cichen"); one written as "Freshbowl" for "Fresh Bowl" (strict scorer, left as is).
+  - **False starts:** 41% of agent replies in smoke run 1 were cancelled before any audio because the caller was mid-sentence. Turns are now undone and merged (see commit "Keep a caller's sentence together").
+
+- Smoke run 3 (Dec 7, `smoke-20261207-194440`), after the fixes above: **not usable as a measurement.** The home internet dropped after the 4th call (DNS lookups failed: "nodename nor servname provided"), so 16 of 20 calls hit connection errors. The 4 calls before the outage all completed with every field right. Useful side result: when OpenAI or Deepgram could not be reached mid-call, the agent apologised and fell back to voicemail instead of hanging, and the watchdog never fired. Its numbers are left out of every summary.
+- Also added: a new restaurant can't be saved without a business name; the "trouble hearing you" line is now said in Spanish on Spanish calls.
+
 ## Next
-- Phase 2: smoke run 2 is running; fix its biggest failure pattern, at most one more smoke run (budget), then the full 100.
+- Phase 2: the full 100-call run (budget allows exactly one).
 - Biggest known gap: latency. Median is about 1.0 s against an 800 ms target.
 
 ## Open questions
@@ -46,7 +56,9 @@ Owner asked for an app; agreed on a simple public page instead of a mobile app. 
 | Dec 5 2026 | 2 dry runs | $0.49 |
 | Dec 5 2026 | Smoke run 1 (19 calls done, then hung; results lost) | about $1.70 |
 | Dec 5 2026 | LLM latency measurement (7 requests) | under $0.01 |
-| **Eval total so far** | | **about $2.97** (owner approved up to $15 for Phase 2 on Dec 5) |
+| Dec 7 2026 | Smoke run 2 | $1.48 |
+| Dec 7 2026 | Smoke run 3 (spoiled by an internet outage) | $0.85 |
+| **Eval total so far** | | **about $5.30** (owner approved up to $15 for Phase 2 on Dec 5) |
 | Before v2 | Twilio (reported by owner, about $30; breakdown not checked because the token is invalid) | about $30 |
 
 Measured eval cost is about $0.09 per call (agent $0.075 plus simulated caller $0.016): about $1.80 per smoke run and $9 per full run, more than the $3 estimate in `FINISH_SPEC.md`.

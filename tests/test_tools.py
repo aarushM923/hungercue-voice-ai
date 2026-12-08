@@ -73,6 +73,14 @@ async def test_update_shelter_and_hook(repo: Repo) -> None:
     assert not (await call(ctx, "update_shelter", {**args, "receiving_start": "10am"}))["ok"]
 
 
+async def test_new_restaurant_must_give_its_name(repo: Repo) -> None:
+    ctx = ctx_for(repo, "+12125550144")
+    r = await call(ctx, "log_donation", {**BASE, "business_name": ""})
+    assert not r["ok"] and "name" in r["error"]
+    await repo.upsert_restaurant("+12125550144", name="Sunrise Bagels")
+    assert (await call(ctx, "log_donation", {**BASE, "business_name": ""}))["ok"]  # name already on file
+
+
 async def test_new_shelter_must_give_name_and_address(repo: Repo) -> None:
     ctx = ctx_for(repo, "+12125550133")
     args = {"name": "Hope House", "contact_name": None, "address": "", "capacity": 60, "needs": ["produce"],
