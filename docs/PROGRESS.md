@@ -96,6 +96,8 @@ Added `/app`, an installable web app for phones: restaurants post donations and 
 
 Also archived the old `hunger-cue-agent` repository on GitHub (owner's choice).
 
+Then redesigned it at the owner's request: each role now has two tabs at the bottom of the screen (for example a volunteer's Pickups and Availability), pickup cards show the route from restaurant to shelter, choices are tap-to-toggle chips and switches, times read "Tomorrow · 3 – 5 PM", and light and dark themes were both checked at phone size.
+
 ## Next
 - Phase 6 (optional): host on Fly.io only when someone needs the number to work around the clock (owner's call, Dec 7: not yet).
 - Biggest known gap: latency. The LLM's first token (490 ms median) alone is over half the 800 ms budget.

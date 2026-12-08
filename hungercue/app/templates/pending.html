@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block body %}
-<h1>Almost there, {{ account.name }}</h1>
-<div class="card">
-  <p>We already have records for {{ account.phone|phone }} from an earlier call. To keep them private, a coordinator will confirm this account is yours, usually within a day.</p>
-  <p>Need something now? Call <a href="tel:{{ phone }}">{{ phone_display }}</a> and our assistant can help straight away.</p>
+<div class="empty big">
+  <span class="empty-icon">{{ icon("clock") }}</span>
+  <h1>Almost there, {{ account.name|first_name }}</h1>
+  <p>We already have records for <span class="nowrap">{{ account.phone|phone }}</span> from an earlier call. To keep them private, a coordinator will confirm this account is yours, usually within a day.</p>
+  <a class="btn btn-primary" href="tel:{{ phone }}">{{ icon("phone") }} Call us now instead</a>
 </div>
 {% endblock %}

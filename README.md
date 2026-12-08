@@ -5,7 +5,7 @@ to the agent like they would to a dispatcher, and the call ends with a booked
 pickup matched to a shelter and a volunteer, confirmed by text. Shelters and
 volunteers call the same number to update their capacity and availability.
 
-> **Status:** built and tested end to end in simulation: 222 automated tests (CI green) and a
+> **Status:** built and tested end to end in simulation: 228 automated tests (CI green) and a
 > 100-call evaluation through the real speech and language services (results below), plus five live
 > test calls from real phones on Dec 7 2026. Texting is built but **switched off until Twilio toll-free verification is
 > approved**; texts are logged as "pending verification" until then.

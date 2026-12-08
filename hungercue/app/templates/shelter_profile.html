@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Shelter details · HungerCue{% endblock %}
+{% block body %}
+<h1 class="page-title">{% if shelter %}Today's needs{% else %}Set up your shelter{% endif %}</h1>
+<form method="post" action="/app/profile" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if errors and not errors.form %}<p class="alert" role="alert">Please fix the fields marked below.</p>{% endif %}
+
+  <section class="card">
+    <label class="switch"><input type="checkbox" name="active" {% if form.get("active") %}checked{% endif %}><span class="track" aria-hidden="true"></span>
+      <span class="switch-text"><strong>Accepting food right now</strong><span>Turn off when you're full</span></span></label>
+    {% with name="capacity", label="Meals you can take today", inputmode="numeric", placeholder="60" %}{% include "_field.html" %}{% endwith %}
+    <div class="two">
+      <div class="field"><label for="receiving_start">Drop-offs from</label><input id="receiving_start" name="receiving_start" type="time" value="{{ form.get('receiving_start', '') }}"></div>
+      <div class="field"><label for="receiving_end">Until</label><input id="receiving_end" name="receiving_end" type="time" value="{{ form.get('receiving_end', '') }}"></div>
+    </div>
+    {% if errors.receiving_start %}<p class="err">{{ errors.receiving_start }}</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <fieldset class="field">
+      <legend>What do you need most?</legend>
+      {% with field="needs", options=need_options, chosen=needs %}{% include "_chips.html" %}{% endwith %}
+    </fieldset>
+    <fieldset class="field">
+      <legend>Food rules <span class="hint">(we won't send food that breaks them)</span></legend>
+      {% with field="rules", options=rule_options, chosen=rules %}{% include "_chips.html" %}{% endwith %}
+    </fieldset>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Shelter details</h2>
+    {% with name="name", label="Shelter name", autocomplete="organization" %}{% include "_field.html" %}{% endwith %}
+    {% with name="contact_name", label="Contact person", autocomplete="name" %}{% include "_field.html" %}{% endwith %}
+    {% with name="address", label="Drop-off address", autocomplete="street-address", placeholder="120 W 125th St" %}{% include "_field.html" %}{% endwith %}
+  </section>
+
+  <button type="submit" class="btn btn-primary">Save</button>
+</form>
+{% endblock %}

@@ -1,10 +1,23 @@
-{# One pickup as a card. `p` is the pickup; `show` lists extra lines to show for this role. #}
-{% set label, icon = status.get(p.status, (p.status, "")) %}
+{# One pickup as a card. `p` is the pickup; `show` lists which stops to show for this role. #}
+{% set label, mark = status.get(p.status, (p.status, "")) %}
 <article class="pickup">
-  <p class="when">{{ p.pickup_start.strftime("%a %b %-d") }} · {{ p.pickup_start.strftime("%-I:%M %p") }} to {{ p.pickup_end.strftime("%-I:%M %p") }}</p>
+  <div class="pickup-head">
+    {% if not (p.status == "offered" and account.role == "volunteer") %}
+    <span class="pill pill-{{ p.status }}"><span aria-hidden="true">{{ mark }}</span> {{ label }}</span>
+    {% endif %}
+    <span class="when">{{ icon("clock") }}{{ window_label(p.pickup_start, p.pickup_end, today) }}</span>
+  </div>
   <h3>{{ p.quantity }} {{ p.items }}</h3>
-  <p class="pill pill-{{ p.status }}"><span aria-hidden="true">{{ icon }}</span> {{ label }}</p>
-  {% if "restaurant" in show and p.restaurant %}<p class="muted">From {{ p.restaurant.name }}, {{ p.address }}</p>{% endif %}
-  {% if "shelter" in show and p.shelter %}<p class="muted">To {{ p.shelter.name }}{% if "shelter_address" in show %}, {{ p.shelter.address }}{% endif %}</p>{% endif %}
-  {% if "volunteer" in show and p.volunteer and p.status in ("accepted", "completed") %}<p class="muted">Volunteer: {{ p.volunteer.name.split(" ")[0] }}</p>{% endif %}
+  {% if p.servings %}<p class="sub">About {{ p.servings }} servings</p>{% endif %}
+  <ol class="stops">
+    {% if "restaurant" in show and p.restaurant %}
+    <li>{{ icon("store") }}<div><span class="stop-label">Pick up from</span><strong>{{ p.restaurant.name }}</strong><span>{{ p.address }}</span></div></li>
+    {% endif %}
+    {% if "shelter" in show %}
+    <li>{{ icon("home") }}<div><span class="stop-label">Deliver to</span>{% if p.shelter %}<strong>{{ p.shelter.name }}</strong>{% if "shelter_address" in show %}<span>{{ p.shelter.address }}</span>{% endif %}{% else %}<strong class="soft">Choosing a shelter</strong>{% endif %}</div></li>
+    {% endif %}
+  </ol>
+  {% if "volunteer" in show and p.volunteer and p.status in ("accepted", "completed") %}
+  <p class="meta">{{ icon("user") }}<span>{{ p.volunteer.name|first_name }} {% if p.status == "completed" %}delivered it{% else %}is picking it up{% endif %}</span></p>
+  {% endif %}
 </article>

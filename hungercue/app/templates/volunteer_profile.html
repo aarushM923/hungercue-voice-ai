@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Availability · HungerCue{% endblock %}
+{% block body %}
+<h1 class="page-title">Availability</h1>
+<form method="post" action="/app/profile" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if errors and not errors.form %}<p class="alert" role="alert">Please fix the fields marked below.</p>{% endif %}
+
+  <section class="card">
+    <label class="switch"><input type="checkbox" name="active" {% if form.get("active") %}checked{% endif %}><span class="track" aria-hidden="true"></span>
+      <span class="switch-text"><strong>Send me pickup offers</strong><span>Turn off when you're away</span></span></label>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">When you're free</h2>
+    <p class="fine">Tap the days you can help, then set the hours.</p>
+    <div class="days">
+    {% for day, label in days %}{% set slot = slots.get(day) %}
+      <div class="day">
+        <label class="day-toggle"><input type="checkbox" name="days" value="{{ day }}" aria-label="{{ label }}" {% if slot %}checked{% endif %}><span aria-hidden="true">{{ label[:3] }}</span></label>
+        <input aria-label="{{ label }} from" name="start_{{ day }}" type="time" value="{{ slot.start if slot else '17:00' }}">
+        <span class="dash" aria-hidden="true">–</span>
+        <input aria-label="{{ label }} until" name="end_{{ day }}" type="time" value="{{ slot.end if slot else '20:00' }}">
+      </div>
+      {% if errors.get("day_" ~ day) %}<p class="err">{{ errors["day_" ~ day] }}</p>{% endif %}
+    {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Where you can help</h2>
+    {% with name="neighborhoods", label="Neighborhoods", hint="(New York City, separated by commas)", placeholder="Harlem, Park Slope" %}{% include "_field.html" %}{% endwith %}
+    <label class="switch"><input type="checkbox" name="has_car" {% if form.get("has_car") %}checked{% endif %}><span class="track" aria-hidden="true"></span>
+      <span class="switch-text"><strong>I have a car</strong><span>We'll offer you longer trips</span></span></label>
+    {% with name="name", label="Your name", autocomplete="name" %}{% include "_field.html" %}{% endwith %}
+  </section>
+
+  <button type="submit" class="btn btn-primary">Save</button>
+</form>
+{% endblock %}

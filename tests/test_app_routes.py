@@ -159,7 +159,7 @@ def test_existing_records_need_coordinator_approval(tmp_path: Path) -> None:
         home = c.get("/app/home")
         assert "a coordinator will confirm" in home.text and "Harlem Hope" not in home.text
         # Can't save anything while waiting.
-        r = c.post("/app/shelter", data={"csrf": csrf(home.text), "name": "Mine now", "address": "x",
+        r = c.post("/app/profile", data={"csrf": csrf(home.text), "name": "Mine now", "address": "x",
                                          "receiving_start": "09:00", "receiving_end": "10:00"}, headers=ORIGIN)
         assert r.status_code == 403
 
@@ -226,12 +226,12 @@ def test_forms_need_a_valid_token_and_the_right_role(tmp_path: Path) -> None:
         wire_fakes(c)
         signup(c, "2125550100", "shelter", "Harlem Hope")
         token = csrf(c.get("/app/home").text)
-        assert c.post("/app/shelter", data={}, headers=ORIGIN).status_code == 403  # no token
-        assert c.post("/app/shelter", data={"csrf": "forged"}, headers=ORIGIN).status_code == 403
-        assert c.post("/app/shelter", data={"csrf": token}, headers={"origin": "https://evil.example"}).status_code == 403
+        assert c.post("/app/profile", data={}, headers=ORIGIN).status_code == 403  # no token
+        assert c.post("/app/profile", data={"csrf": "forged"}, headers=ORIGIN).status_code == 403
+        assert c.post("/app/profile", data={"csrf": token}, headers={"origin": "https://evil.example"}).status_code == 403
         assert c.post("/app/donate", data={"csrf": token}, headers=ORIGIN).status_code == 403  # shelters can't donate
         c.cookies.clear()
-        r = c.post("/app/shelter", data={"csrf": token}, headers=ORIGIN, follow_redirects=False)
+        r = c.post("/app/profile", data={"csrf": token}, headers=ORIGIN, follow_redirects=False)
         assert r.status_code == 403  # the token alone is useless without the cookie it belongs to
 
 
@@ -242,12 +242,13 @@ def test_shelter_saves_profile_and_sees_incoming(tmp_path: Path) -> None:
         wire_fakes(c)
         signup(c, "2125550100", "shelter", "Harlem Hope")
         home = c.get("/app/home")
-        assert "Your shelter" in home.text
+        assert "Set up your shelter" in home.text
+        assert "Set up your shelter" in c.get("/app/profile").text
         form = {"csrf": csrf(home.text), "name": "Harlem Hope", "contact_name": "Rosa", "address": "120 W 125th St",
                 "capacity": "60", "receiving_start": "09:00", "receiving_end": "18:00", "active": "on",
                 "needs": ["produce"], "rules": ["halal"]}
-        assert c.post("/app/shelter", data={**form, "capacity": "lots"}, headers=ORIGIN).status_code == 422
-        r = c.post("/app/shelter", data=form, headers=ORIGIN, follow_redirects=False)
+        assert c.post("/app/profile", data={**form, "capacity": "lots"}, headers=ORIGIN).status_code == 422
+        r = c.post("/app/profile", data=form, headers=ORIGIN, follow_redirects=False)
         assert r.headers["location"] == "/app/home?m=saved"
         start, end = window_today()
 
@@ -261,7 +262,9 @@ def test_shelter_saves_profile_and_sees_incoming(tmp_path: Path) -> None:
         s = run(c, check)
         assert s.capacity == 60 and s.needs == ["produce"] and s.dietary_restrictions == ["halal"] and s.lat == 40.80
         home = c.get("/app/home").text
-        assert "Today's needs" in home and "From Sunrise Bagels" in home and "Volunteer confirmed" in home
+        assert "Accepting food" in home and "Halal only" in home and "Fruit or vegetables" in home
+        assert "Sunrise Bagels" in home and "Volunteer confirmed" in home
+        assert "Today's needs" in c.get("/app/profile").text
 
 
 # ---------------------------------------------------------------- volunteer
@@ -288,9 +291,9 @@ def test_volunteer_profile(tmp_path: Path) -> None:
         token = csrf(c.get("/app/home").text)
         form = {"csrf": token, "name": "Dev Patel", "neighborhoods": "Harlem, Jersey City", "has_car": "on",
                 "active": "on", "days": ["mon"], "start_mon": "17:00", "end_mon": "20:00"}
-        bad = c.post("/app/volunteer", data=form, headers=ORIGIN)
+        bad = c.post("/app/profile", data=form, headers=ORIGIN)
         assert bad.status_code == 422 and "outside New York City" in bad.text
-        ok = c.post("/app/volunteer", data={**form, "neighborhoods": "Harlem"}, headers=ORIGIN, follow_redirects=False)
+        ok = c.post("/app/profile", data={**form, "neighborhoods": "Harlem"}, headers=ORIGIN, follow_redirects=False)
         assert ok.status_code == 303
 
         async def check(repo):
@@ -315,7 +318,7 @@ def test_volunteer_accepts_then_delivers(tmp_path: Path) -> None:
         signup(c, "2125550100", "volunteer")  # records exist, so approve first
         c.portal.call(lambda repo: repo.update_account(1, approved=True), c.app.state.container.repo)
         home = c.get("/app/home").text
-        assert "Can you take this pickup?" in home and "Harlem Hope, 120 W 125th St" in home
+        assert "Can you take this pickup?" in home and "Harlem Hope" in home and "120 W 125th St" in home
         token = csrf(home)
         r = c.post(f"/app/pickups/{pid}/accept", data={"csrf": token}, headers=ORIGIN, follow_redirects=False)
         assert r.headers["location"] == "/app/home?m=accepted"
@@ -338,7 +341,7 @@ def test_volunteer_declines_and_cant_touch_others_pickups(tmp_path: Path) -> Non
         theirs = seed_offer(c, "+12125550199")  # offered to a different volunteer
         signup(c, "2125550100", "volunteer", "Me")
         token = csrf(c.get("/app/home").text)
-        c.post("/app/volunteer", data={"csrf": token, "name": "Me", "neighborhoods": "Harlem", "active": "on"},
+        c.post("/app/profile", data={"csrf": token, "name": "Me", "neighborhoods": "Harlem", "active": "on"},
                headers=ORIGIN)
         assert c.post(f"/app/pickups/{theirs}/accept", data={"csrf": token}, headers=ORIGIN).status_code == 404
         assert c.post("/app/pickups/9999/decline", data={"csrf": token}, headers=ORIGIN).status_code == 404
@@ -350,3 +353,18 @@ def test_volunteer_declines_and_cant_touch_others_pickups(tmp_path: Path) -> Non
         run(c, give_it_to_me)
         r = c.post(f"/app/pickups/{theirs}/decline", data={"csrf": token}, headers=ORIGIN, follow_redirects=False)
         assert r.headers["location"] == "/app/home?m=declined" and calls["offer_next"] == [theirs]
+
+
+def test_each_role_gets_two_tabs_and_other_roles_pages_redirect(tmp_path: Path) -> None:
+    with client(tmp_path) as c:
+        signup(c, "2125550100", "restaurant", "Sunrise Bagels")
+        home = c.get("/app/home").text
+        assert 'href="/app/home" aria-current="page"' in home and 'href="/app/donate"' in home
+        form = c.get("/app/donate").text
+        assert 'href="/app/donate" aria-current="page"' in form and 'action="/app/donate"' in form
+        assert c.get("/app/profile", follow_redirects=False).headers["location"] == "/app/home"
+        c.cookies.clear()
+        signup(c, "2125550101", "volunteer", "Dev")
+        assert c.get("/app/donate", follow_redirects=False).headers["location"] == "/app/home"
+        page = c.get("/app/profile").text
+        assert "Availability" in page and 'name="days"' in page

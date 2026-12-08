@@ -1,49 +1,40 @@
 {% extends "base.html" %}
-{% block title %}Shelter · HungerCue{% endblock %}
+{% block title %}Deliveries · HungerCue{% endblock %}
 {% block body %}
-<h1>{{ form.get("name") or account.name }}</h1>
+<p class="eyebrow">{{ icon("home") }} Shelter</p>
+<h1>{{ shelter.name if shelter else account.name }}</h1>
+
+{% if not shelter %}
+<a class="cta" href="/app/profile">
+  <span class="cta-icon">{{ icon("home") }}</span>
+  <span class="cta-text"><strong>Set up your shelter</strong><span>Your address, hours and what you can take, so we can send food your way.</span></span>
+  {{ icon("chevron", "icon chev") }}
+</a>
+{% else %}
+{% set need_names = dict(need_options) %}{% set rule_names = dict(rule_options) %}
+<a class="status-card{% if not shelter.active %} paused{% endif %}" href="/app/profile">
+  <span class="status-line"><span class="dot" aria-hidden="true"></span>{% if shelter.active %}Accepting food{% else %}Not accepting food right now{% endif %}<span class="link">Update</span></span>
+  <span class="stats">
+    <span class="stat"><span class="stat-num">{{ shelter.capacity }}</span><span class="stat-label">meals you can take today</span></span>
+    <span class="stat"><span class="stat-num stat-small">{{ shelter.receiving_start|hhmm }} – {{ shelter.receiving_end|hhmm }}</span><span class="stat-label">drop-off hours</span></span>
+  </span>
+  {% if shelter.needs or shelter.dietary_restrictions %}
+  <span class="tag-row">
+    {% for n in shelter.needs %}<span class="tag">{{ need_names.get(n, n) }}</span>{% endfor %}
+    {% for r in shelter.dietary_restrictions %}<span class="tag tag-rule">{{ rule_names.get(r, r) }}</span>{% endfor %}
+  </span>
+  {% endif %}
+</a>
+{% endif %}
 
 <section aria-labelledby="in-h">
-<h2 id="in-h">Coming to you</h2>
-{% for p in pickups %}{% set show = ["restaurant", "volunteer"] %}{% include "_pickup.html" %}
-{% else %}<p class="muted">No deliveries scheduled yet today.{% if not has_profile %} Fill in your details below so we can send food your way.{% endif %}</p>{% endfor %}
-</section>
-
-<section aria-labelledby="profile-h">
-<h2 id="profile-h">{% if has_profile %}Today's needs{% else %}Your shelter{% endif %}</h2>
-<form method="post" action="/app/shelter" class="card" novalidate>
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% if errors and not errors.form %}<p class="banner" role="alert">Please fix the fields marked below.</p>{% endif %}
-  {% with name="capacity", label="Meals you can take today", inputmode="numeric" %}{% include "_field.html" %}{% endwith %}
-  <fieldset>
-    <legend>What do you need most?</legend>
-    <div class="tags">
-    {% for value, label in need_options %}
-      <label class="check"><input type="checkbox" name="needs" value="{{ value }}" {% if value in needs %}checked{% endif %}> {{ label }}</label>
-    {% endfor %}
-    </div>
-  </fieldset>
-  <fieldset>
-    <legend>Food rules</legend>
-    <div class="tags">
-    {% for value, label in rule_options %}
-      <label class="check"><input type="checkbox" name="rules" value="{{ value }}" {% if value in rules %}checked{% endif %}> {{ label }}</label>
-    {% endfor %}
-    </div>
-  </fieldset>
-  <div class="row">
-    <div><label for="receiving_start">Receiving from</label><input id="receiving_start" name="receiving_start" type="time" value="{{ form.get('receiving_start', '') }}"></div>
-    <div><label for="receiving_end">Until</label><input id="receiving_end" name="receiving_end" type="time" value="{{ form.get('receiving_end', '') }}"></div>
+  <h2 id="in-h">Coming to you</h2>
+  {% for p in pickups %}{% set show = ["restaurant", "volunteer"] %}{% include "_pickup.html" %}
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon">{{ icon("box") }}</span>
+    <p>No deliveries scheduled yet. When a restaurant's food is matched to you, it shows up here.</p>
   </div>
-  {% if errors.receiving_start %}<p class="err">{{ errors.receiving_start }}</p>{% endif %}
-  <details {% if not has_profile or errors.name or errors.address %}open{% endif %}>
-    <summary>Name and drop-off address</summary>
-    {% with name="name", label="Shelter name", autocomplete="organization" %}{% include "_field.html" %}{% endwith %}
-    {% with name="contact_name", label="Contact person", autocomplete="name" %}{% include "_field.html" %}{% endwith %}
-    {% with name="address", label="Drop-off address", autocomplete="street-address" %}{% include "_field.html" %}{% endwith %}
-  </details>
-  <label class="check"><input type="checkbox" name="active" {% if form.get("active") %}checked{% endif %}> Accepting food right now</label>
-  <button type="submit" class="primary">Save</button>
-</form>
+  {% endfor %}
 </section>
 {% endblock %}

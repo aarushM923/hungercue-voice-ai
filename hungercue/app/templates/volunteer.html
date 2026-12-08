@@ -1,53 +1,62 @@
 {% extends "base.html" %}
-{% block title %}Volunteer · HungerCue{% endblock %}
+{% block title %}Pickups · HungerCue{% endblock %}
 {% block body %}
-<h1>Hi, {{ (form.get("name") or account.name).split(" ")[0] }}</h1>
+<p class="eyebrow">{{ icon("heart") }} Volunteer</p>
+<h1>Hi, {{ (volunteer.name if volunteer else account.name)|first_name }}</h1>
 
 {% if offered %}
-<section aria-labelledby="offer-h" class="offer">
+<section class="offer" aria-labelledby="offer-h">
+  <p class="offer-badge"><span class="pulse" aria-hidden="true"></span>New pickup offer</p>
   <h2 id="offer-h">Can you take this pickup?</h2>
   {% set p = offered %}{% set show = ["restaurant", "shelter", "shelter_address"] %}{% include "_pickup.html" %}
   {# Notes start with a source tag ("[app]", "[web form]") for coordinators; volunteers don't need it. #}
   {% set note = p.notes.replace("[app]", "").replace("[web form]", "").strip() %}
-  {% if note %}<p class="muted">Notes: {{ note }}</p>{% endif %}
-  <div class="row">
-    <form method="post" action="/app/pickups/{{ p.id }}/accept"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Yes, I'll do it</button></form>
-    <form method="post" action="/app/pickups/{{ p.id }}/decline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" type="submit">Not this time</button></form>
+  {% if note %}<p class="note-line">“{{ note }}”</p>{% endif %}
+  <div class="actions">
+    <form method="post" action="/app/pickups/{{ p.id }}/decline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-ghost" type="submit">Not now</button></form>
+    <form method="post" action="/app/pickups/{{ p.id }}/accept"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-primary" type="submit">{{ icon("check") }} Yes, I'll do it</button></form>
   </div>
 </section>
 {% endif %}
 
+{% if not volunteer %}
+<a class="cta" href="/app/profile">
+  <span class="cta-icon">{{ icon("calendar") }}</span>
+  <span class="cta-text"><strong>Set your availability</strong><span>Tell us where and when you can help, and we'll start offering you pickups.</span></span>
+  {{ icon("chevron", "icon chev") }}
+</a>
+{% elif not volunteer.active %}
+<p class="alert alert-soft">{{ icon("pause") }} Pickup offers are paused. Turn them back on under Availability.</p>
+{% endif %}
+
 <section aria-labelledby="mine-h">
-<h2 id="mine-h">Your pickups</h2>
-{% for p in upcoming %}
-  {% set show = ["restaurant", "shelter", "shelter_address"] %}{% include "_pickup.html" %}
-  {% if p.status == "accepted" %}
-  <form method="post" action="/app/pickups/{{ p.id }}/done" class="after-card"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" type="submit">Mark delivered</button></form>
-  {% endif %}
-{% else %}<p class="muted">{% if has_profile %}No pickups today. We'll offer you one when food comes up near you.{% else %}Tell us where and when you can help, and we'll start offering you pickups.{% endif %}</p>{% endfor %}
+  <h2 id="mine-h">Your pickups</h2>
+  {% for p in upcoming %}
+    <div class="with-action">
+      {% set show = ["restaurant", "shelter", "shelter_address"] %}{% include "_pickup.html" %}
+      <form method="post" action="/app/pickups/{{ p.id }}/done"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-ghost btn-attached" type="submit">{{ icon("check") }} Mark delivered</button></form>
+    </div>
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon">{{ icon("route") }}</span>
+    <p>{% if volunteer %}No pickups yet today. When food comes up near you, the offer appears here.{% else %}Your confirmed pickups will show up here.{% endif %}</p>
+  </div>
+  {% endfor %}
 </section>
 
-<section aria-labelledby="profile-h">
-<h2 id="profile-h">When and where you can help</h2>
-<form method="post" action="/app/volunteer" class="card" novalidate>
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% if errors and not errors.form %}<p class="banner" role="alert">Please fix the fields marked below.</p>{% endif %}
-  {% with name="name", label="Your name", autocomplete="name" %}{% include "_field.html" %}{% endwith %}
-  {% with name="neighborhoods", label="Neighborhoods", hint="(New York City, separated by commas)" %}{% include "_field.html" %}{% endwith %}
-  <label class="check"><input type="checkbox" name="has_car" {% if form.get("has_car") %}checked{% endif %}> I have a car</label>
-  <fieldset>
-    <legend>Days and times</legend>
-    {% for day, label in days %}{% set slot = slots.get(day) %}
-    <div class="day">
-      <label class="check"><input type="checkbox" name="days" value="{{ day }}" aria-label="{{ label }}" {% if slot %}checked{% endif %}> <span aria-hidden="true">{{ label[:3] }}</span></label>
-      <input aria-label="{{ label }} from" name="start_{{ day }}" type="time" value="{{ slot.start if slot else '17:00' }}">
-      <input aria-label="{{ label }} until" name="end_{{ day }}" type="time" value="{{ slot.end if slot else '20:00' }}">
-    </div>
-    {% if errors.get("day_" ~ day) %}<p class="err">{{ errors["day_" ~ day] }}</p>{% endif %}
-    {% endfor %}
-  </fieldset>
-  <label class="check"><input type="checkbox" name="active" {% if form.get("active") %}checked{% endif %}> Send me pickup offers</label>
-  <button type="submit" class="primary">Save</button>
-</form>
+{% if delivered %}
+<section aria-labelledby="done-h">
+  <h2 id="done-h">Delivered today</h2>
+  {% for p in delivered %}{% set show = ["restaurant", "shelter"] %}{% include "_pickup.html" %}{% endfor %}
 </section>
+{% endif %}
+
+{% if volunteer %}
+<a class="summary-card" href="/app/profile">
+  <span class="summary-icon">{{ icon("calendar") }}</span>
+  <span class="summary-text"><strong>{{ availability or "No hours set yet" }}</strong>
+    <span>{{ volunteer.neighborhoods|join(", ") }} · {% if volunteer.has_car %}has a car{% else %}on foot or transit{% endif %}</span></span>
+  {{ icon("chevron", "icon chev") }}
+</a>
+{% endif %}
 {% endblock %}

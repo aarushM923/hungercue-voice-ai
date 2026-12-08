@@ -1,7 +1,10 @@
 {# One labelled input with its error message. Usage: {% with name=..., label=..., type=... %}{% include "_field.html" %}{% endwith %} #}
-<label for="{{ name }}">{{ label }}{% if hint %} <span class="hint">{{ hint }}</span>{% endif %}</label>
-<input id="{{ name }}" name="{{ name }}" type="{{ type or 'text' }}" value="{{ form.get(name, '') }}"
-       {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
-       {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
-       {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-err"{% endif %}>
-{% if errors.get(name) %}<p class="err" id="{{ name }}-err">{{ errors[name] }}</p>{% endif %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}{% if hint %} <span class="hint">{{ hint }}</span>{% endif %}</label>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type or 'text' }}" value="{{ form.get(name, '') }}"
+         {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+         {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+         {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+         {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-err"{% endif %}>
+  {% if errors.get(name) %}<p class="err" id="{{ name }}-err">{{ errors[name] }}</p>{% endif %}
+</div>
