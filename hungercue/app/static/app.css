@@ -1,14 +1,14 @@
 /* HungerCue web app styles.
    Phone first: one column, large tap targets (44px+), and 16px+ text in
-   inputs (smaller makes iPhones zoom in). Light and dark themes share the
-   same variable names, so every rule below works in both. */
+   inputs (smaller makes iPhones zoom in). All colours are variables defined
+   once below, so changing the palette means editing only that block. */
 
 /* Colours: "market fresh". Cream paper, deep forest green for the brand,
    tomato orange for the one main action on each screen, and three bright
    solid tiles (green, orange, pink) that tell the three roles apart.
    Every text colour here was checked for at least 4.5:1 contrast. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light; /* one look everywhere, even when the phone is in dark mode */
   --bg: #fff8ef;
   --surface: #ffffff;
   --surface-2: #fcf8f2;
@@ -38,37 +38,6 @@
   --shadow: 0 1px 2px rgba(60, 40, 10, 0.05), 0 8px 24px rgba(60, 40, 10, 0.07);
   --radius: 18px;
 }
-@media (prefers-color-scheme: dark) {
-  /* Dark mode keeps the same bright tiles and buttons; the background is a
-     deep green-black, and the soft tints are mixed from the bright colour
-     so they stay colourful instead of turning muddy. */
-  :root {
-    --bg: #0f1411;
-    --surface: #18201b;
-    --surface-2: #1f2923;
-    --ink: #f3efe6;
-    --ink-2: #c4bfb4;
-    --ink-3: #9a958c;
-    --line: #2c3830;
-    --green: #5fd894;
-    --green-ink: #06200f;
-    --green-soft: color-mix(in srgb, #5fd894 18%, #18201b);
-    --green-deep: #a6efc5;
-    --forest: #164a31;
-    --forest-ink: #fff8ef;
-    --accent: #ff6b3d;
-    --accent-ink: #2a0c02;
-    --amber: #fbbf4a;
-    --amber-soft: color-mix(in srgb, #fbbf4a 18%, #18201b);
-    --blue: #8cbcff;
-    --blue-soft: color-mix(in srgb, #8cbcff 18%, #18201b);
-    --rose: #ff8fb8;
-    --rose-soft: color-mix(in srgb, #ff8fb8 18%, #18201b);
-    --red: #ff8a80;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
-  }
-}
-
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
