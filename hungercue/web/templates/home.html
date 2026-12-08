@@ -1,0 +1,95 @@
+{% extends "public_base.html" %}
+{% block body %}
+<h1>Extra food tonight? We'll pick it up.</h1>
+<p class="lede">HungerCue connects New York restaurants with surplus food to shelters that need it. Call, tell us what you have, and a volunteer brings it to a shelter the same day.</p>
+
+<a class="call" href="tel:{{ phone }}">Call {{ phone_display }}</a>
+<p class="muted">Free. Answered any time by our phone assistant, in English or Spanish. Press 0 to reach a person.</p>
+
+<h2>Who calls</h2>
+<div class="cards">
+  <div class="card">
+    <h3>Restaurants</h3>
+    <p>Say what food you have, how much, when it's ready and where.
+    {% if sms_enabled %}We text you the volunteer's name.{% else %}A coordinator confirms the pickup.{% endif %}</p>
+  </div>
+  <div class="card">
+    <h3>Shelters</h3>
+    <p>Update how many meals you can take today, what you need, any dietary rules, and when you receive deliveries.</p>
+  </div>
+  <div class="card">
+    <h3>Volunteers</h3>
+    <p>Sign up with when you're free, the neighborhoods you cover and whether you drive.
+    {% if sms_enabled %}We text you pickups; reply YES to take one.{% else %}A coordinator gets in touch with pickups.{% endif %}</p>
+  </div>
+</div>
+
+<h2 id="donate">Rather type? Book a pickup online</h2>
+<p class="muted">Restaurants only. Shelters and volunteers, please call.</p>
+
+<form method="post" action="/donate#donate" novalidate>
+  {% if errors.form %}<p class="banner" role="alert">{{ errors.form }}</p>{% endif %}
+  {% if errors and not errors.form %}<p class="banner" role="alert">Please fix the highlighted fields below.</p>{% endif %}
+
+  {# Invisible to people (and to screen readers); simple spam bots fill it in. #}
+  <div class="trap" aria-hidden="true">
+    <label for="{{ honeypot }}">Leave this empty</label>
+    <input id="{{ honeypot }}" name="{{ honeypot }}" tabindex="-1" autocomplete="off">
+  </div>
+
+  {% macro field(name, label, hint="", type="text", autocomplete="", required=true) %}
+    <label for="{{ name }}">{{ label }}{% if hint %} <span class="hint">{{ hint }}</span>{% endif %}</label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ form.get(name, '') }}"
+           {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+           {% if required %}required{% endif %}
+           {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-err"{% endif %}>
+    {% if errors.get(name) %}<p class="err" id="{{ name }}-err">{{ errors[name] }}</p>{% endif %}
+  {% endmacro %}
+
+  <div class="row">
+    <div>{{ field("business_name", "Restaurant or business", autocomplete="organization") }}</div>
+    <div>{{ field("contact_name", "Your name", autocomplete="name") }}</div>
+  </div>
+  {{ field("phone", "Phone", "(we call or text about this pickup)", type="tel", autocomplete="tel") }}
+  {{ field("items", "What food?", "(e.g. 3 trays of rice and beans, 40 bagels)") }}
+  <div class="row">
+    <div>{{ field("quantity", "How much?", "(as you'd say it)") }}</div>
+    <div>{{ field("servings", "Servings", "(rough guess, optional)", type="number", required=false) }}</div>
+  </div>
+  {{ field("address", "Pickup address", autocomplete="street-address") }}
+
+  <div class="row">
+    <div>
+      <label for="date">Pickup date</label>
+      <input id="date" name="date" type="date" min="{{ today }}" max="{{ max_date }}"
+             value="{{ form.get('date', today) }}" required
+             {% if errors.get('date') %}aria-invalid="true" aria-describedby="date-err"{% endif %}>
+      {% if errors.get('date') %}<p class="err" id="date-err">{{ errors['date'] }}</p>{% endif %}
+    </div>
+    <div>
+      <label for="start">Ready from</label>
+      <input id="start" name="start" type="time" value="{{ form.get('start', '') }}" required
+             {% if errors.get('start') %}aria-invalid="true" aria-describedby="start-err"{% endif %}>
+    </div>
+    <div>
+      <label for="end">Until</label>
+      <input id="end" name="end" type="time" value="{{ form.get('end', '') }}" required>
+    </div>
+  </div>
+  {% if errors.get('start') %}<p class="err" id="start-err">{{ errors['start'] }}</p>{% endif %}
+
+  <fieldset>
+    <legend>Anything we should know? <span class="hint">(helps us pick the right shelter)</span></legend>
+    <div class="tags">
+      {% for value, label in food_tags %}
+        <label><input type="checkbox" name="tags" value="{{ value }}" {% if value in tags %}checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <label for="notes">Notes <span class="hint">(optional: entrance, who to ask for)</span></label>
+  <textarea id="notes" name="notes">{{ form.get('notes', '') }}</textarea>
+
+  <button type="submit">Book pickup</button>
+</form>
+{% endblock %}

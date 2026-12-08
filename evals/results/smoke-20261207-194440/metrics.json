@@ -1,0 +1,100 @@
+{
+ "calls": 20,
+ "errors": 6,
+ "classification_accuracy": 0.65,
+ "slot_accuracy": 0.1846,
+ "slots_correct": 24,
+ "slots_total": 130,
+ "task_completion_rate": 0.2,
+ "latency_ms": {
+  "client_p50": 1218.4,
+  "client_p95": 2416.2,
+  "server_p50": 1100.1,
+  "server_p95": 2239.9,
+  "turns": 62,
+  "stage_medians": {
+   "stt_ms": 219.8,
+   "endpoint_ms": 6.4,
+   "llm_first_token_ms": 623.45,
+   "tts_first_byte_ms": 121.25
+  }
+ },
+ "barge_in": {
+  "attempts": 4,
+  "success_rate": 1.0,
+  "median_reaction_ms": 493.75
+ },
+ "cost_usd": {
+  "agent_per_call": 0.0351,
+  "eval_overhead_per_call": 0.0073,
+  "total_run": 0.85
+ },
+ "per_field_accuracy": {
+  "restaurant.address": 0.2,
+  "restaurant.business_name": 0.2,
+  "restaurant.items": 0.2,
+  "restaurant.pickup_date": 0.2,
+  "restaurant.pickup_end": 0.2,
+  "restaurant.pickup_start": 0.2,
+  "restaurant.quantity": 0.2,
+  "shelter.address": 0.0,
+  "shelter.capacity": 0.0,
+  "shelter.dietary_restrictions": 0.0,
+  "shelter.name": 0.0,
+  "shelter.needs": 0.0,
+  "shelter.receiving_end": 0.0,
+  "shelter.receiving_start": 0.0,
+  "volunteer.availability_days": 0.4,
+  "volunteer.availability_end": 0.4,
+  "volunteer.availability_start": 0.4,
+  "volunteer.has_car": 0.4,
+  "volunteer.neighborhoods": 0.4
+ },
+ "by_condition": {
+  "clean_audio": {
+   "calls": 12,
+   "slot_accuracy": 0.0625,
+   "completion": 0.0833
+  },
+  "background_noise": {
+   "calls": 6,
+   "slot_accuracy": 0.3158,
+   "completion": 0.3333
+  },
+  "mumbling": {
+   "calls": 3,
+   "slot_accuracy": 0.3684,
+   "completion": 0.3333
+  },
+  "interruptions": {
+   "calls": 7,
+   "slot_accuracy": 0.1163,
+   "completion": 0.1429
+  },
+  "topic_change": {
+   "calls": 4,
+   "slot_accuracy": 0.1923,
+   "completion": 0.25
+  },
+  "spanish": {
+   "calls": 4,
+   "slot_accuracy": 0.0,
+   "completion": 0.0
+  },
+  "restaurant": {
+   "calls": 10,
+   "slot_accuracy": 0.2,
+   "completion": 0.2
+  },
+  "shelter": {
+   "calls": 5,
+   "slot_accuracy": 0.0,
+   "completion": 0.0
+  },
+  "volunteer": {
+   "calls": 5,
+   "slot_accuracy": 0.4,
+   "completion": 0.4
+  }
+ }
+}
