@@ -2,7 +2,7 @@
 
 How to take real calls on +1 (888) 958-3920 with the server running on your Mac. Twilio has to reach the server over the internet, so a **tunnel** gives your laptop a temporary public https address.
 
-Steps marked **(owner)** change the phone number or cost money; only you do those, or tell Claude Code to.
+Steps marked **(owner)** change the phone number or cost money; only the owner does those, or approves them first.
 
 ## 0. Before you start
 - `.env` needs the real `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` from the Twilio Console home page (Account Info box). Without them the server can't check that webhook requests really come from Twilio, and it rejects every call. (Fixed and checked Dec 7 2026.)
