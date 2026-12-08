@@ -81,6 +81,24 @@ def canonical_neighborhood(name: str) -> str:
     return squashed[match[0]].title() if match else name.strip()
 
 
+# Places callers name that HungerCue doesn't serve (it's New York City only). Live
+# test calls 5 and 6 (Dec 7 2026) saved volunteers for "New Jersey City" and "New
+# Jersey". Only clearly out-of-area names are listed: an unknown or misheard NYC
+# name must still be saved, so this is a block list, not an allow list.
+OUTSIDE_NYC = ("new jersey", "jersey city", "hoboken", "newark", "long island", "westchester", "yonkers",
+               "connecticut", "nassau", "suffolk", "philadelphia", "nj")
+
+
+def is_outside_nyc(name: str) -> bool:
+    """True for a place we know is outside New York City ("Jersey City", "New Jersey")."""
+    key = re.sub(r"[^a-z ]", " ", name.lower().replace("-", " "))
+    key = " ".join(key.split())
+    if key in NEIGHBORHOODS:  # "long island city" is in Queens
+        return False
+    padded = f" {key} "
+    return any(f" {place} " in padded for place in OUTSIDE_NYC)
+
+
 def neighborhood_point(name: str) -> Point | None:
     key = re.sub(r"[^a-z ]", "", name.lower().replace("-", " ")).strip()
     key = re.sub(r",?\s*(new york|ny|nyc)$", "", key).strip()

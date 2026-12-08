@@ -1,0 +1,1240 @@
+[
+ {
+  "scenario_id": "S003",
+  "caller_type": "volunteer",
+  "language": "en",
+  "conditions": {
+   "voice": "aura-2-zeus-en",
+   "noise": "none",
+   "snr_db": 30.0,
+   "mumble": false,
+   "interrupt": false,
+   "topic_change": false
+  },
+  "classified_as": "volunteer",
+  "fields": [
+   {
+    "field": "availability_days",
+    "ok": true,
+    "expected": [
+     "mon",
+     "tue"
+    ],
+    "got": [
+     "mon",
+     "tue"
+    ]
+   },
+   {
+    "field": "availability_start",
+    "ok": true,
+    "expected": "10:00",
+    "got": [
+     "10:00"
+    ]
+   },
+   {
+    "field": "availability_end",
+    "ok": true,
+    "expected": "16:00",
+    "got": [
+     "16:00"
+    ]
+   },
+   {
+    "field": "neighborhoods",
+    "ok": true,
+    "expected": [
+     "Park Slope"
+    ],
+    "got": [
+     "Park Slope"
+    ]
+   },
+   {
+    "field": "has_car",
+    "ok": true,
+    "expected": false,
+    "got": false
+   }
+  ],
+  "completed": true,
+  "server_turns": [
+   {
+    "turn_index": 1,
+    "stt_ms": 0.0,
+    "endpoint_ms": 260.1,
+    "llm_first_token_ms": 483.9,
+    "tts_first_byte_ms": 106.5,
+    "v2v_ms": 832.2,
+    "interrupted": false
+   },
+   {
+    "turn_index": 2,
+    "stt_ms": 138.6,
+    "endpoint_ms": 85.4,
+    "llm_first_token_ms": 515.3,
+    "tts_first_byte_ms": 78.6,
+    "v2v_ms": 923.4,
+    "interrupted": false
+   },
+   {
+    "turn_index": 3,
+    "stt_ms": 0.0,
+    "endpoint_ms": 384.4,
+    "llm_first_token_ms": 449.7,
+    "tts_first_byte_ms": 104.3,
+    "v2v_ms": 954.5,
+    "interrupted": false
+   },
+   {
+    "turn_index": 4,
+    "stt_ms": 0.0,
+    "endpoint_ms": 445.1,
+    "llm_first_token_ms": 811.8,
+    "tts_first_byte_ms": 70.3,
+    "v2v_ms": 1272.0,
+    "interrupted": false
+   },
+   {
+    "turn_index": 5,
+    "stt_ms": 116.4,
+    "endpoint_ms": 107.6,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 6,
+    "stt_ms": 141.6,
+    "endpoint_ms": 82.4,
+    "llm_first_token_ms": 391.4,
+    "tts_first_byte_ms": 305.0,
+    "v2v_ms": 980.2,
+    "interrupted": false
+   },
+   {
+    "turn_index": 7,
+    "stt_ms": 0.0,
+    "endpoint_ms": 399.5,
+    "llm_first_token_ms": 408.6,
+    "tts_first_byte_ms": 79.2,
+    "v2v_ms": 910.2,
+    "interrupted": false
+   },
+   {
+    "turn_index": 8,
+    "stt_ms": 167.3,
+    "endpoint_ms": 56.7,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 9,
+    "stt_ms": 170.5,
+    "endpoint_ms": 53.6,
+    "llm_first_token_ms": 398.7,
+    "tts_first_byte_ms": 279.3,
+    "v2v_ms": 969.7,
+    "interrupted": false
+   },
+   {
+    "turn_index": 10,
+    "stt_ms": 120.4,
+    "endpoint_ms": 103.6,
+    "llm_first_token_ms": 1493.2,
+    "tts_first_byte_ms": 151.5,
+    "v2v_ms": 1868.7,
+    "interrupted": false
+   },
+   {
+    "turn_index": 11,
+    "stt_ms": 139.7,
+    "endpoint_ms": 84.3,
+    "llm_first_token_ms": 521.5,
+    "tts_first_byte_ms": 321.3,
+    "v2v_ms": 1087.1,
+    "interrupted": false
+   }
+  ],
+  "client_v2v_ms": [
+   689.7,
+   839.8,
+   1190.7,
+   1449.5,
+   1236.3,
+   1107.9,
+   786.6,
+   2007.1,
+   943.0
+  ],
+  "barge_ins": [],
+  "agent_cost_usd": 0.10646,
+  "eval_cost_usd": 0.01613,
+  "duration_s": 132.8,
+  "ended_by": "hangup",
+  "error": "",
+  "transcript": [
+   {
+    "role": "agent",
+    "text": "Hi, this is HungerCue. Are you calling to donate food, for a shelter, or to volunteer?",
+    "at": "2026-12-07T22:26:20"
+   },
+   {
+    "role": "caller",
+    "text": "I'm calling to sign up as a volunteer driver for food pickup.",
+    "at": "2026-12-07T22:26:33"
+   },
+   {
+    "role": "agent",
+    "text": "Great! Can I have your name, please?",
+    "at": "2026-12-07T22:26:34"
+   },
+   {
+    "role": "caller",
+    "text": "Sir, it's James.",
+    "at": "2026-12-07T22:26:39"
+   },
+   {
+    "role": "agent",
+    "text": "Thanks, James. What days and times are you available to volunteer?",
+    "at": "2026-12-07T22:26:41"
+   },
+   {
+    "role": "caller",
+    "text": "I'm free Mondays and Tuesdays, usually. Around ten in the morning until about four in the afternoon.",
+    "at": "2026-12-07T22:26:53"
+   },
+   {
+    "role": "agent",
+    "text": "Which neighborhoods in New York City can you volunteer in?",
+    "at": "2026-12-07T22:26:55"
+   },
+   {
+    "role": "caller",
+    "text": "I can cover the parts lobe area.",
+    "at": "2026-12-07T22:27:01"
+   },
+   {
+    "role": "agent",
+    "text": "Could you please spell the neighborhood name slowly for me?",
+    "at": "2026-12-07T22:27:02"
+   },
+   {
+    "role": "caller",
+    "text": "Sure. That's a r k then s l o p.",
+    "at": "2026-12-07T22:27:12"
+   },
+   {
+    "role": "agent",
+    "text": "Thanks, James. Do you have a car for pickups?",
+    "at": "2026-12-07T22:27:13"
+   },
+   {
+    "role": "caller",
+    "text": "No. I don't have a car. Usually take the subway.",
+    "at": "2026-12-07T22:27:20"
+   },
+   {
+    "role": "agent",
+    "text": "So you are James, available Mondays and Tuesdays from ten AM to four PM, covering Arkslop neighborhood, and you do not have a car. Is that right?",
+    "at": "2026-12-07T22:27:23"
+   },
+   {
+    "role": "caller",
+    "text": "Almost right, but the neighborhood is parked slope, not arc slope. Everything else is correct.",
+    "at": "2026-12-07T22:27:41"
+   },
+   {
+    "role": "agent",
+    "text": "Thanks for clarifying, James. You are James, available Mondays and Tuesdays from ten AM to four PM, covering Park Slope neighborhood, and you do not have a car. Is that right?",
+    "at": "2026-12-07T22:27:46"
+   },
+   {
+    "role": "caller",
+    "text": "Yes. That's right.",
+    "at": "2026-12-07T22:27:56"
+   },
+   {
+    "role": "agent",
+    "text": "Got it, one moment. Thanks, James. We'll text you pickup offers soon. Is there anything else I can help with?",
+    "at": "2026-12-07T22:28:00"
+   },
+   {
+    "role": "caller",
+    "text": "No. That's all. Thanks again.",
+    "at": "2026-12-07T22:28:29"
+   },
+   {
+    "role": "agent",
+    "text": "You're welcome! Have a great day. Goodbye!",
+    "at": "2026-12-07T22:28:31"
+   }
+  ]
+ },
+ {
+  "scenario_id": "S007",
+  "caller_type": "volunteer",
+  "language": "en",
+  "conditions": {
+   "voice": "aura-2-thalia-en",
+   "noise": "none",
+   "snr_db": 30.0,
+   "mumble": true,
+   "interrupt": false,
+   "topic_change": false
+  },
+  "classified_as": "volunteer",
+  "fields": [
+   {
+    "field": "availability_days",
+    "ok": true,
+    "expected": [
+     "mon",
+     "wed"
+    ],
+    "got": [
+     "mon",
+     "wed"
+    ]
+   },
+   {
+    "field": "availability_start",
+    "ok": true,
+    "expected": "10:00",
+    "got": [
+     "10:00"
+    ]
+   },
+   {
+    "field": "availability_end",
+    "ok": true,
+    "expected": "16:00",
+    "got": [
+     "16:00"
+    ]
+   },
+   {
+    "field": "neighborhoods",
+    "ok": true,
+    "expected": [
+     "South Bronx",
+     "Astoria"
+    ],
+    "got": [
+     "South Bronx",
+     "Astoria"
+    ]
+   },
+   {
+    "field": "has_car",
+    "ok": true,
+    "expected": true,
+    "got": true
+   }
+  ],
+  "completed": true,
+  "server_turns": [
+   {
+    "turn_index": 1,
+    "stt_ms": 145.5,
+    "endpoint_ms": 78.5,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 2,
+    "stt_ms": 140.9,
+    "endpoint_ms": 83.1,
+    "llm_first_token_ms": 386.2,
+    "tts_first_byte_ms": 100.3,
+    "v2v_ms": 762.6,
+    "interrupted": false
+   },
+   {
+    "turn_index": 3,
+    "stt_ms": 134.0,
+    "endpoint_ms": 90.0,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 4,
+    "stt_ms": 138.1,
+    "endpoint_ms": 85.9,
+    "llm_first_token_ms": 436.1,
+    "tts_first_byte_ms": 69.3,
+    "v2v_ms": 767.0,
+    "interrupted": false
+   },
+   {
+    "turn_index": 5,
+    "stt_ms": 169.6,
+    "endpoint_ms": 54.4,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 6,
+    "stt_ms": 142.2,
+    "endpoint_ms": 81.8,
+    "llm_first_token_ms": 569.6,
+    "tts_first_byte_ms": 71.6,
+    "v2v_ms": 1053.1,
+    "interrupted": false
+   },
+   {
+    "turn_index": 7,
+    "stt_ms": 0.0,
+    "endpoint_ms": 338.0,
+    "llm_first_token_ms": 475.1,
+    "tts_first_byte_ms": 65.4,
+    "v2v_ms": 933.5,
+    "interrupted": false
+   },
+   {
+    "turn_index": 8,
+    "stt_ms": 137.3,
+    "endpoint_ms": 86.7,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 9,
+    "stt_ms": 125.8,
+    "endpoint_ms": 98.2,
+    "llm_first_token_ms": 1306.3,
+    "tts_first_byte_ms": 303.0,
+    "v2v_ms": 1833.3,
+    "interrupted": false
+   },
+   {
+    "turn_index": 10,
+    "stt_ms": 124.4,
+    "endpoint_ms": 99.7,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 11,
+    "stt_ms": 149.5,
+    "endpoint_ms": 74.5,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 12,
+    "stt_ms": 148.2,
+    "endpoint_ms": 75.9,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 13,
+    "stt_ms": 159.1,
+    "endpoint_ms": 64.9,
+    "llm_first_token_ms": 522.9,
+    "tts_first_byte_ms": 307.3,
+    "v2v_ms": 1093.5,
+    "interrupted": false
+   },
+   {
+    "turn_index": 14,
+    "stt_ms": 146.7,
+    "endpoint_ms": 77.3,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 15,
+    "stt_ms": 133.6,
+    "endpoint_ms": 90.4,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 16,
+    "stt_ms": 186.2,
+    "endpoint_ms": 37.8,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 17,
+    "stt_ms": 157.3,
+    "endpoint_ms": 66.8,
+    "llm_first_token_ms": 492.7,
+    "tts_first_byte_ms": 158.3,
+    "v2v_ms": 925.3,
+    "interrupted": false
+   },
+   {
+    "turn_index": 18,
+    "stt_ms": 125.1,
+    "endpoint_ms": 98.9,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 19,
+    "stt_ms": 140.9,
+    "endpoint_ms": 83.1,
+    "llm_first_token_ms": 672.9,
+    "tts_first_byte_ms": 301.5,
+    "v2v_ms": 1246.2,
+    "interrupted": false
+   }
+  ],
+  "client_v2v_ms": [
+   719.3,
+   804.9,
+   1328.9,
+   1110.1,
+   2069.5,
+   1291.4,
+   1203.1,
+   1523.4
+  ],
+  "barge_ins": [],
+  "agent_cost_usd": 0.0969,
+  "eval_cost_usd": 0.01494,
+  "duration_s": 114.1,
+  "ended_by": "hangup",
+  "error": "",
+  "transcript": [
+   {
+    "role": "agent",
+    "text": "Hi, this is HungerCue. Are you calling to donate food, for a shelter, or to volunteer?",
+    "at": "2026-12-07T22:26:20"
+   },
+   {
+    "role": "caller",
+    "text": "Hi. I'm calling to volunteer as a driver or picker upper for food pickups.",
+    "at": "2026-12-07T22:26:34"
+   },
+   {
+    "role": "agent",
+    "text": "Great! Can I have your name, please?",
+    "at": "2026-12-07T22:26:35"
+   },
+   {
+    "role": "caller",
+    "text": "Sure. It's Luis.",
+    "at": "2026-12-07T22:26:41"
+   },
+   {
+    "role": "agent",
+    "text": "Thanks, Luis. What days and times are you available to volunteer?",
+    "at": "2026-12-07T22:26:42"
+   },
+   {
+    "role": "caller",
+    "text": "I can do Mondays and Wednesdays. Usually between ten in the morning and four in the afternoon.",
+    "at": "2026-12-07T22:26:55"
+   },
+   {
+    "role": "agent",
+    "text": "Which neighborhoods in New York City can you volunteer in?",
+    "at": "2026-12-07T22:26:57"
+   },
+   {
+    "role": "caller",
+    "text": "I can cover the South and Astoria areas.",
+    "at": "2026-12-07T22:27:05"
+   },
+   {
+    "role": "agent",
+    "text": "Do you have a car to help with pickups?",
+    "at": "2026-12-07T22:27:06"
+   },
+   {
+    "role": "caller",
+    "text": "Yes. I have a car.",
+    "at": "2026-12-07T22:27:11"
+   },
+   {
+    "role": "agent",
+    "text": "Got it, one moment. Luis, you can volunteer Mondays and Wednesdays from ten to four in the South and Astoria areas with a car. Is that right?",
+    "at": "2026-12-07T22:27:15"
+   },
+   {
+    "role": "caller",
+    "text": "Almost. It's the South Brocks. Not just the South. Everything else is right.",
+    "at": "2026-12-07T22:27:31"
+   },
+   {
+    "role": "agent",
+    "text": "Thanks for that. One moment while I update it. Thanks, Luis. You can volunteer Mondays and Wednesdays from ten to four in South Brocks and Astoria with a car. Is that right now?",
+    "at": "2026-12-07T22:27:36"
+   },
+   {
+    "role": "caller",
+    "text": "Actually, it's South Bronx. Not Bronx. That's the only thing to fix. Everything else is good.",
+    "at": "2026-12-07T22:27:53"
+   },
+   {
+    "role": "agent",
+    "text": "Thanks for clarifying. I'll update it to South Bronx now. Luis, you can volunteer Mondays and Wednesdays from ten to four in South Bronx and Astoria with a car. Is that right now?",
+    "at": "2026-12-07T22:27:58"
+   },
+   {
+    "role": "caller",
+    "text": "Yes. That's right. Thanks for your help.",
+    "at": "2026-12-07T22:28:09"
+   },
+   {
+    "role": "agent",
+    "text": "You're welcome, Luis. We'll text you pickup offers soon. Have a great day!",
+    "at": "2026-12-07T22:28:11"
+   }
+  ]
+ },
+ {
+  "scenario_id": "S074",
+  "caller_type": "volunteer",
+  "language": "es",
+  "conditions": {
+   "voice": "aura-2-alvaro-es",
+   "noise": "street",
+   "snr_db": 20.0,
+   "mumble": false,
+   "interrupt": false,
+   "topic_change": false
+  },
+  "classified_as": "volunteer",
+  "fields": [
+   {
+    "field": "availability_days",
+    "ok": true,
+    "expected": [
+     "mon"
+    ],
+    "got": [
+     "mon"
+    ]
+   },
+   {
+    "field": "availability_start",
+    "ok": true,
+    "expected": "09:00",
+    "got": [
+     "09:00"
+    ]
+   },
+   {
+    "field": "availability_end",
+    "ok": true,
+    "expected": "12:00",
+    "got": [
+     "12:00"
+    ]
+   },
+   {
+    "field": "neighborhoods",
+    "ok": true,
+    "expected": [
+     "East Harlem",
+     "Washington Heights"
+    ],
+    "got": [
+     "Washington Heights",
+     "East Harlem"
+    ]
+   },
+   {
+    "field": "has_car",
+    "ok": true,
+    "expected": true,
+    "got": true
+   }
+  ],
+  "completed": true,
+  "server_turns": [
+   {
+    "turn_index": 1,
+    "stt_ms": 133.7,
+    "endpoint_ms": 90.4,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 2,
+    "stt_ms": 152.1,
+    "endpoint_ms": 71.9,
+    "llm_first_token_ms": 1579.9,
+    "tts_first_byte_ms": 106.9,
+    "v2v_ms": 2103.4,
+    "interrupted": false
+   },
+   {
+    "turn_index": 3,
+    "stt_ms": 136.9,
+    "endpoint_ms": 87.1,
+    "llm_first_token_ms": 448.0,
+    "tts_first_byte_ms": 72.7,
+    "v2v_ms": 985.8,
+    "interrupted": false
+   },
+   {
+    "turn_index": 4,
+    "stt_ms": 141.9,
+    "endpoint_ms": 82.1,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 5,
+    "stt_ms": 159.9,
+    "endpoint_ms": 64.1,
+    "llm_first_token_ms": 727.8,
+    "tts_first_byte_ms": 98.2,
+    "v2v_ms": 1087.7,
+    "interrupted": false
+   },
+   {
+    "turn_index": 6,
+    "stt_ms": null,
+    "endpoint_ms": 1155.3,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 7,
+    "stt_ms": 125.0,
+    "endpoint_ms": 99.0,
+    "llm_first_token_ms": 395.5,
+    "tts_first_byte_ms": 76.7,
+    "v2v_ms": 829.0,
+    "interrupted": false
+   },
+   {
+    "turn_index": 8,
+    "stt_ms": 131.2,
+    "endpoint_ms": 92.8,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 9,
+    "stt_ms": 123.8,
+    "endpoint_ms": 100.3,
+    "llm_first_token_ms": 465.3,
+    "tts_first_byte_ms": 70.0,
+    "v2v_ms": 1000.7,
+    "interrupted": false
+   },
+   {
+    "turn_index": 10,
+    "stt_ms": 137.1,
+    "endpoint_ms": 86.9,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 11,
+    "stt_ms": 139.3,
+    "endpoint_ms": 84.7,
+    "llm_first_token_ms": 760.2,
+    "tts_first_byte_ms": 164.3,
+    "v2v_ms": 1288.1,
+    "interrupted": false
+   },
+   {
+    "turn_index": 12,
+    "stt_ms": 138.5,
+    "endpoint_ms": 85.5,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 13,
+    "stt_ms": 136.0,
+    "endpoint_ms": 88.0,
+    "llm_first_token_ms": 1120.3,
+    "tts_first_byte_ms": 147.3,
+    "v2v_ms": 1491.6,
+    "interrupted": false
+   },
+   {
+    "turn_index": 14,
+    "stt_ms": 130.1,
+    "endpoint_ms": 93.9,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 15,
+    "stt_ms": 118.1,
+    "endpoint_ms": 105.9,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 16,
+    "stt_ms": 128.9,
+    "endpoint_ms": 95.1,
+    "llm_first_token_ms": 451.9,
+    "tts_first_byte_ms": 147.8,
+    "v2v_ms": 862.9,
+    "interrupted": false
+   }
+  ],
+  "client_v2v_ms": [
+   1460.6,
+   322.6,
+   503.8,
+   266.4,
+   399.0,
+   745.9,
+   1029.2,
+   441.3
+  ],
+  "barge_ins": [],
+  "agent_cost_usd": 0.09061,
+  "eval_cost_usd": 0.00988,
+  "duration_s": 108.2,
+  "ended_by": "hangup",
+  "error": "",
+  "transcript": [
+   {
+    "role": "agent",
+    "text": "Hi, this is HungerCue. Are you calling to donate food, for a shelter, or to volunteer?",
+    "at": "2026-12-07T22:26:20"
+   },
+   {
+    "role": "caller",
+    "text": "Hola. Llamo para ofrecerme como voluntaria para recoger comida.",
+    "at": "2026-12-07T22:26:33"
+   },
+   {
+    "role": "agent",
+    "text": "Gracias por ofrecerte como voluntaria. ¿Cuál es tu nombre, por favor?",
+    "at": "2026-12-07T22:26:36"
+   },
+   {
+    "role": "caller",
+    "text": "Me llamo María.",
+    "at": "2026-12-07T22:26:43"
+   },
+   {
+    "role": "agent",
+    "text": "Hola María, ¿en qué días y horarios estás disponible para recoger comida?",
+    "at": "2026-12-07T22:26:45"
+   },
+   {
+    "role": "caller",
+    "text": "¿Puedo a los lunes por la mañana más o menos, de 9 a 12.",
+    "at": "2026-12-07T22:26:55"
+   },
+   {
+    "role": "agent",
+    "text": "Perfecto, María. ¿En qué vecindarios de Nueva York prefieres hacer las recogidas?",
+    "at": "2026-12-07T22:26:57"
+   },
+   {
+    "role": "caller",
+    "text": "¿Puedo en y Washington Heights.",
+    "at": "2026-12-07T22:27:08"
+   },
+   {
+    "role": "agent",
+    "text": "¿Tienes carro para transportar la comida?",
+    "at": "2026-12-07T22:27:09"
+   },
+   {
+    "role": "caller",
+    "text": "Sí. Tengo carro.",
+    "at": "2026-12-07T22:27:15"
+   },
+   {
+    "role": "agent",
+    "text": "Entonces, María, estás disponible los lunes de nueve a doce en Washington Heights y tienes carro. ¿Es correcto?",
+    "at": "2026-12-07T22:27:18"
+   },
+   {
+    "role": "caller",
+    "text": "Casi? También puedo en East Hartland.",
+    "at": "2026-12-07T22:27:30"
+   },
+   {
+    "role": "agent",
+    "text": "Gracias por la corrección, María. Entonces, disponible los lunes de nueve a doce en Washington Heights y East Harlem, con carro. ¿Es correcto?",
+    "at": "2026-12-07T22:27:34"
+   },
+   {
+    "role": "caller",
+    "text": "Sí. Así es.",
+    "at": "2026-12-07T22:27:46"
+   },
+   {
+    "role": "agent",
+    "text": "Entendido, un momento. Gracias, María. Te enviaremos mensajes de texto con ofertas de recogida. ¿Hay algo más en lo que pueda ayudarte?",
+    "at": "2026-12-07T22:27:49"
+   },
+   {
+    "role": "caller",
+    "text": "No. Gracias. Eso es todo. Que tenga buen día.",
+    "at": "2026-12-07T22:28:03"
+   },
+   {
+    "role": "agent",
+    "text": "Gracias, María. Que tengas un buen día también. Adiós.",
+    "at": "2026-12-07T22:28:05"
+   }
+  ]
+ },
+ {
+  "scenario_id": "S093",
+  "caller_type": "volunteer",
+  "language": "es",
+  "conditions": {
+   "voice": "aura-2-alvaro-es",
+   "noise": "none",
+   "snr_db": 30.0,
+   "mumble": false,
+   "interrupt": false,
+   "topic_change": false
+  },
+  "classified_as": "volunteer",
+  "fields": [
+   {
+    "field": "availability_days",
+    "ok": true,
+    "expected": [
+     "wed",
+     "sat",
+     "sun"
+    ],
+    "got": [
+     "wed",
+     "sat",
+     "sun"
+    ]
+   },
+   {
+    "field": "availability_start",
+    "ok": true,
+    "expected": "13:00",
+    "got": [
+     "13:00"
+    ]
+   },
+   {
+    "field": "availability_end",
+    "ok": true,
+    "expected": "17:00",
+    "got": [
+     "17:00"
+    ]
+   },
+   {
+    "field": "neighborhoods",
+    "ok": false,
+    "expected": [
+     "Jackson Heights",
+     "South Bronx"
+    ],
+    "got": [
+     "Jackson Heights",
+     "Bronx"
+    ]
+   },
+   {
+    "field": "has_car",
+    "ok": true,
+    "expected": true,
+    "got": true
+   }
+  ],
+  "completed": true,
+  "server_turns": [
+   {
+    "turn_index": 1,
+    "stt_ms": 173.6,
+    "endpoint_ms": 50.4,
+    "llm_first_token_ms": 539.6,
+    "tts_first_byte_ms": 69.9,
+    "v2v_ms": 935.1,
+    "interrupted": false
+   },
+   {
+    "turn_index": 2,
+    "stt_ms": 120.1,
+    "endpoint_ms": 103.9,
+    "llm_first_token_ms": 502.3,
+    "tts_first_byte_ms": 71.9,
+    "v2v_ms": 984.2,
+    "interrupted": false
+   },
+   {
+    "turn_index": 3,
+    "stt_ms": 145.4,
+    "endpoint_ms": 78.6,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 4,
+    "stt_ms": 153.9,
+    "endpoint_ms": 70.1,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 5,
+    "stt_ms": 164.9,
+    "endpoint_ms": 59.1,
+    "llm_first_token_ms": 502.1,
+    "tts_first_byte_ms": 73.8,
+    "v2v_ms": 843.3,
+    "interrupted": false
+   },
+   {
+    "turn_index": 6,
+    "stt_ms": 177.1,
+    "endpoint_ms": 46.9,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 7,
+    "stt_ms": null,
+    "endpoint_ms": 1158.6,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 8,
+    "stt_ms": 153.7,
+    "endpoint_ms": 70.3,
+    "llm_first_token_ms": 406.5,
+    "tts_first_byte_ms": 69.9,
+    "v2v_ms": 970.4,
+    "interrupted": false
+   },
+   {
+    "turn_index": 9,
+    "stt_ms": 159.4,
+    "endpoint_ms": 64.7,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 10,
+    "stt_ms": null,
+    "endpoint_ms": 973.0,
+    "llm_first_token_ms": 484.4,
+    "tts_first_byte_ms": 74.9,
+    "v2v_ms": 1572.1,
+    "interrupted": true
+   },
+   {
+    "turn_index": 11,
+    "stt_ms": 141.1,
+    "endpoint_ms": 91.1,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 12,
+    "stt_ms": 131.1,
+    "endpoint_ms": 92.9,
+    "llm_first_token_ms": 576.9,
+    "tts_first_byte_ms": 301.3,
+    "v2v_ms": 1236.9,
+    "interrupted": false
+   },
+   {
+    "turn_index": 13,
+    "stt_ms": 138.2,
+    "endpoint_ms": 85.8,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 14,
+    "stt_ms": 125.9,
+    "endpoint_ms": 98.1,
+    "llm_first_token_ms": 446.5,
+    "tts_first_byte_ms": 146.6,
+    "v2v_ms": 898.4,
+    "interrupted": false
+   },
+   {
+    "turn_index": 15,
+    "stt_ms": 137.6,
+    "endpoint_ms": 86.4,
+    "llm_first_token_ms": null,
+    "tts_first_byte_ms": null,
+    "v2v_ms": null,
+    "interrupted": true
+   },
+   {
+    "turn_index": 16,
+    "stt_ms": 161.8,
+    "endpoint_ms": 62.2,
+    "llm_first_token_ms": 1400.1,
+    "tts_first_byte_ms": 157.6,
+    "v2v_ms": 1781.8,
+    "interrupted": false
+   }
+  ],
+  "client_v2v_ms": [
+   493.2,
+   342.8,
+   561.7,
+   308.2,
+   654.9,
+   375.3,
+   1218.0
+  ],
+  "barge_ins": [],
+  "agent_cost_usd": 0.09168,
+  "eval_cost_usd": 0.01154,
+  "duration_s": 104.7,
+  "ended_by": "hangup",
+  "error": "",
+  "transcript": [
+   {
+    "role": "agent",
+    "text": "Hi, this is HungerCue. Are you calling to donate food, for a shelter, or to volunteer?",
+    "at": "2026-12-07T22:26:20"
+   },
+   {
+    "role": "caller",
+    "text": "Llamo para ofrecerme como voluntario para recoger comida.",
+    "at": "2026-12-07T22:26:34"
+   },
+   {
+    "role": "agent",
+    "text": "Gracias por ofrecerte como voluntario. ¿Cuál es tu nombre, por favor?",
+    "at": "2026-12-07T22:26:35"
+   },
+   {
+    "role": "caller",
+    "text": "Me llamo Tom.",
+    "at": "2026-12-07T22:26:43"
+   },
+   {
+    "role": "agent",
+    "text": "Hola Tom, ¿en qué días y horas estás disponible para recoger comida?",
+    "at": "2026-12-07T22:26:45"
+   },
+   {
+    "role": "caller",
+    "text": "Estoy disponible en los miércoles, sábados y domingos. Por la tarde. Entre la una y las 5.",
+    "at": "2026-12-07T22:26:58"
+   },
+   {
+    "role": "agent",
+    "text": "Perfecto, Tom. ¿En qué vecindarios de Nueva York prefieres hacer las recogidas?",
+    "at": "2026-12-07T22:27:00"
+   },
+   {
+    "role": "caller",
+    "text": "¿Puedo cubrir? Y some prompts.",
+    "at": "2026-12-07T22:27:10"
+   },
+   {
+    "role": "agent",
+    "text": "Solo trabajamos en vecindarios dentro de la ciudad de Nueva York. ¿Podrías decirme qué vecindarios de Nueva York prefieres para las recogidas?",
+    "at": "2026-12-07T22:27:14"
+   },
+   {
+    "role": "caller",
+    "text": "Jackson Heights, Bronx,",
+    "at": "2026-12-07T22:27:26"
+   },
+   {
+    "role": "agent",
+    "text": "Gracias, Tom. ¿Tienes carro para hacer las recogidas? [interrupted]",
+    "at": "2026-12-07T22:27:27"
+   },
+   {
+    "role": "caller",
+    "text": "son vecindarios dentro de Nueva York. ¿Está bien?",
+    "at": "2026-12-07T22:27:28"
+   },
+   {
+    "role": "agent",
+    "text": "Sí, Jackson Heights y Bronx están dentro de Nueva York. ¿Tienes carro para hacer las recogidas?",
+    "at": "2026-12-07T22:27:31"
+   },
+   {
+    "role": "caller",
+    "text": "Sì, tengo carro para hacer las recogidas.",
+    "at": "2026-12-07T22:27:41"
+   },
+   {
+    "role": "agent",
+    "text": "Entonces, Tom, estás disponible los miércoles, sábados y domingos por la tarde, entre la una y las cinco, para recoger comida en Jackson Heights y Bronx, y tienes carro. ¿Es correcto?",
+    "at": "2026-12-07T22:27:45"
+   },
+   {
+    "role": "caller",
+    "text": "Sì. Ist korrekt.",
+    "at": "2026-12-07T22:27:57"
+   },
+   {
+    "role": "agent",
+    "text": "Got it, one moment. Thanks, Tom. You’ll get texts with pickup offers soon. Have a great day!",
+    "at": "2026-12-07T22:28:01"
+   }
+  ]
+ }
+]

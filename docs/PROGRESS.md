@@ -82,9 +82,17 @@ Fixes from these calls (commit "Fix problems found on the first live test calls"
 
 The number's voice webhook still points at the tunnel. It was `https://hungercue-voice-ai.onrender.com/voice` before; restore it or leave it, owner's choice (the tunnel address stops working when the laptop session ends).
 
+### Phase 4: CI (Dec 7 2026)
+Repository secrets `OPENAI_API_KEY` and `DEEPGRAM_API_KEY` added by the owner. On pull request #1 both jobs passed: unit tests, and the 20-call smoke eval on GitHub's machines (slot accuracy 93.1%, completion 100%, latency median 967 ms), compared against `evals/baseline-smoke.json`.
+
+### Phase 5: merge (Dec 7 2026)
+Owner approved. Tagged the old Flask app as `v1-flask` (commit 273d28f), then merged pull request #1 into `main` (merge commit 957e97a). GitHub's default branch `main` now shows v2; `.venv` and `.env` are not tracked.
+
+### After the merge (Dec 7 2026)
+Fixes from live calls 5 and 6: `update_volunteer` now needs `confirmed_by_caller=true` (the agent must read the details back first, as for donations), and refuses places outside New York City such as New Jersey or Jersey City, while still accepting Long Island City and misheard NYC names. Checked with 4 simulated volunteer calls (`only-20261207-222620`, $0.24): all 4 completed and all read the details back before saving.
+
 ## Next
-- Phase 4: CI is green on every push. Add `OPENAI_API_KEY` and `DEEPGRAM_API_KEY` as repository secrets so the smoke eval runs on pull requests (baseline from the full run is committed).
-- Phase 5: pull request from `v2` to `main` once you approve.
+- Phase 6 (optional): host on Fly.io only when someone needs the number to work around the clock (owner's call, Dec 7: not yet).
 - Biggest known gap: latency. The LLM's first token (490 ms median) alone is over half the 800 ms budget.
 
 ## Open questions
@@ -104,7 +112,9 @@ The number's voice webhook still points at the tunnel. It was `https://hungercue
 | Dec 7 2026 | Full 100-call run | $6.44 |
 | Dec 7 2026 | Rerun of the 5 failed calls after fixes | $0.41 |
 | Dec 7 2026 | 5 live test calls (Twilio, OpenAI, Deepgram) | about $0.43 |
-| **Eval total** | | **about $11.88 at most** (owner approved up to $15 for Phase 2 on Dec 5) |
+| Dec 7 2026 | CI smoke eval on pull request #1 (GitHub) | about $1.06 |
+| Dec 7 2026 | 4 volunteer calls to check the read-back fix | $0.24 |
+| **Eval total** | | **about $13.60 at most** (owner approved up to $15 for Phase 2 on Dec 5) |
 | Before v2 | Twilio (reported by owner, about $30; breakdown not checked because the token is invalid) | about $30 |
 
 Rows before Dec 7 counted the agent cost including an estimate of Twilio's per-minute charge, which evals never pay, so they are upper bounds (smoke run 2 really cost about $1.06). From Dec 7 the runner counts real spend only and `--max-cost` stops new calls at a limit. Measured eval cost was about $0.09 per call (agent $0.075 plus simulated caller $0.016): about $1.80 per smoke run and $9 per full run, more than the $3 estimate in `FINISH_SPEC.md`.

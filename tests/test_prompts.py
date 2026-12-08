@@ -39,3 +39,9 @@ def test_prompt_asks_new_shelters_for_name_first_and_caps_corrections() -> None:
     assert "NAME UNCONFIRMED" in p and "three times in total" in p
     # S091: the model said "I have updated your details" after a rejected save.
     assert "only say something is saved" in p and "NOT SAVED" in p
+
+
+def test_volunteers_must_confirm_and_be_in_new_york_city() -> None:
+    p = build_system_prompt(datetime(2026, 12, 7), CallerProfile(""), "en", "")
+    volunteer = p[p.index("VOLUNTEER:"):p.index("CHECKLIST RULE:")]
+    assert "confirmed_by_caller=true" in volunteer and "only serve New York City" in volunteer

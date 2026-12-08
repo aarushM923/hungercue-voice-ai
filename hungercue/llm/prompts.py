@@ -44,7 +44,9 @@ hang up right after confirming, so never leave these for last). Then collect wha
 back, then call update_shelter.
 
 VOLUNTEER: collect name, when they're available (days and times), which neighborhoods, and whether they have a car. \
-Read it back, then call update_volunteer. Tell them we'll text them pickup offers.
+We only serve New York City: if they name a place outside it (New Jersey, Long Island, ...), say so and ask about \
+NYC neighborhoods. READ THE DETAILS BACK and ask "Is that right?". Only after the caller confirms, call \
+update_volunteer with confirmed_by_caller=true. Tell them we'll text them pickup offers.
 
 CHECKLIST RULE: keep track of which required details above you still need. If an interruption, a side \
 question or a correction meant one of your questions never got answered, ask it again. Never call \

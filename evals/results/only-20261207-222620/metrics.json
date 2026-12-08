@@ -1,0 +1,87 @@
+{
+ "calls": 4,
+ "errors": 0,
+ "rerun_after_outage": 0,
+ "classification_accuracy": 1.0,
+ "slot_accuracy": 0.95,
+ "slots_correct": 19,
+ "slots_total": 20,
+ "task_completion_rate": 1.0,
+ "latency_ms": {
+  "client_p50": 804.9,
+  "client_p95": 2007.1,
+  "server_p50": 984.2,
+  "server_p95": 1868.7,
+  "turns": 32,
+  "stage_medians": {
+   "stt_ms": 138.5,
+   "endpoint_ms": 86.15,
+   "llm_first_token_ms": 502.1,
+   "tts_first_byte_ms": 104.3
+  }
+ },
+ "barge_in": {
+  "attempts": 0,
+  "success_rate": null,
+  "median_reaction_ms": null
+ },
+ "cost_usd": {
+  "agent_per_call": 0.0964,
+  "eval_overhead_per_call": 0.0131,
+  "total_run": 0.44
+ },
+ "per_field_accuracy": {
+  "volunteer.availability_days": 1.0,
+  "volunteer.availability_end": 1.0,
+  "volunteer.availability_start": 1.0,
+  "volunteer.has_car": 1.0,
+  "volunteer.neighborhoods": 0.75
+ },
+ "by_condition": {
+  "clean_audio": {
+   "calls": 2,
+   "slot_accuracy": 0.9,
+   "completion": 1.0
+  },
+  "background_noise": {
+   "calls": 1,
+   "slot_accuracy": 1.0,
+   "completion": 1.0
+  },
+  "mumbling": {
+   "calls": 1,
+   "slot_accuracy": 1.0,
+   "completion": 1.0
+  },
+  "interruptions": {
+   "calls": 0,
+   "slot_accuracy": null,
+   "completion": null
+  },
+  "topic_change": {
+   "calls": 0,
+   "slot_accuracy": null,
+   "completion": null
+  },
+  "spanish": {
+   "calls": 2,
+   "slot_accuracy": 0.9,
+   "completion": 1.0
+  },
+  "restaurant": {
+   "calls": 0,
+   "slot_accuracy": null,
+   "completion": null
+  },
+  "shelter": {
+   "calls": 0,
+   "slot_accuracy": null,
+   "completion": null
+  },
+  "volunteer": {
+   "calls": 4,
+   "slot_accuracy": 0.95,
+   "completion": 1.0
+  }
+ }
+}
