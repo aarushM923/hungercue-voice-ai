@@ -65,8 +65,24 @@ Fixes (commit "Fix the shelter call failures found by the full eval"): ask a new
 
 Other misses worth knowing: restaurant business name 88.6% and address 90% (misheard names like "Greenleaf Deaddy" in Spanish calls); volunteer neighborhoods 88% ("Bethdy" for Bed-Stuy).
 
+### Phase 3: live calls (Dec 7 2026, evening)
+Setup: server on the laptop (port 8001, because another project was using 8000), a Cloudflare quick tunnel, and the number's voice webhook pointed at the tunnel with the owner's OK. Texting stayed off. Five calls from real phones, about $0.43 in total:
+
+| Call | Type | Result | Notes |
+|---|---|---|---|
+| 1 | Restaurant | Pickup booked, every detail right after one correction (162 heard as 152) | Booked 4 to 6 PM **today** at 9:15 PM, a window already over (fixed, see below) |
+| 2 | Volunteer | Saved: Park Slope, Mon and Tue 10:00 to 16:00, has a car | Same phone as call 1, so it was greeted as the restaurant; switched as soon as told. Answered "how does HungerCue work?" |
+| 3 | Restaurant with interruptions | Pickup booked; talking over the agent with "make it 40" stopped it and changed the quantity | Phone audio garbled "Fresh Bowl" and "four and six PM" ("four and six a."), so it read back and booked 4 to 6 AM, and the caller said yes |
+| 4 | Volunteer in a noisy room | Saved, but with messy hours and neighbourhood; background talk triggered many interruptions | The agent offered a transfer, the caller talked over it, so no transfer happened, yet the call was saved as "transferred" (fixed) |
+| 5 | Volunteer (another phone) | Saved: Sat and Sun 9 to 5, has a car | Heard "New Jersey or Jersey City" as "New Jersey City", outside the service area |
+
+Latency over 48 live replies (server side, so the phone network adds a little on top): **1,115 ms median, 2,122 ms p95**. Stages: speech-to-text 172 ms, endpointing 56 ms, LLM first token 544 ms, text-to-speech 166 ms. That's about 150 ms slower than the eval median, mostly a slower LLM first token.
+
+Fixes from these calls (commit "Fix problems found on the first live test calls"): `log_donation` refuses a window that has already ended and tells the model the current time; the prompt asks "morning or afternoon?" for early times; a cancelled transfer no longer marks the call "transferred". Evals now run at a fixed simulated 9 AM so this check doesn't depend on the hour they're started. `scripts/seed_demo.py` loads made-up shelters and volunteers (555-01xx numbers) so demo bookings can be matched; neither live pickup matched because of the wrong times above.
+
+The number's voice webhook still points at the tunnel. It was `https://hungercue-voice-ai.onrender.com/voice` before; restore it or leave it, owner's choice (the tunnel address stops working when the laptop session ends).
+
 ## Next
-- Phase 3: three live calls. Needs a valid Twilio Auth Token in `.env`, and your OK to point the number's webhook at a tunnel.
 - Phase 4: CI is green on every push. Add `OPENAI_API_KEY` and `DEEPGRAM_API_KEY` as repository secrets so the smoke eval runs on pull requests (baseline from the full run is committed).
 - Phase 5: pull request from `v2` to `main` once you approve.
 - Biggest known gap: latency. The LLM's first token (490 ms median) alone is over half the 800 ms budget.
@@ -87,6 +103,7 @@ Other misses worth knowing: restaurant business name 88.6% and address 90% (mish
 | Dec 7 2026 | Smoke run 3 (spoiled by an internet outage) | $0.58 |
 | Dec 7 2026 | Full 100-call run | $6.44 |
 | Dec 7 2026 | Rerun of the 5 failed calls after fixes | $0.41 |
+| Dec 7 2026 | 5 live test calls (Twilio, OpenAI, Deepgram) | about $0.43 |
 | **Eval total** | | **about $11.88 at most** (owner approved up to $15 for Phase 2 on Dec 5) |
 | Before v2 | Twilio (reported by owner, about $30; breakdown not checked because the token is invalid) | about $30 |
 

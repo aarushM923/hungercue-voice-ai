@@ -6,8 +6,8 @@ pickup matched to a shelter and a volunteer, confirmed by text. Shelters and
 volunteers call the same number to update their capacity and availability.
 
 > **Status:** built and tested end to end in simulation: 186 automated tests (CI green) and a
-> 100-call evaluation through the real speech and language services (results below). Not yet tested
-> on live phone calls. Texting is built but **switched off until Twilio toll-free verification is
+> 100-call evaluation through the real speech and language services (results below), plus five live
+> test calls from real phones on Dec 7 2026. Texting is built but **switched off until Twilio toll-free verification is
 > approved**; texts are logged as "pending verification" until then.
 
 ## How a call works
@@ -99,6 +99,7 @@ Results of the full 100-call run on Dec 7 2026 (`evals/results/full-20261207-201
 | Barge-in success | 91.3% of 23 interruptions (median 521 ms to go quiet) | |
 | Cost per call (about 2 minutes, including Twilio toll-free minutes) | about $0.10 | |
 | Calls with errors | 1 of 100 | |
+| Live phone calls (5 real calls, server side) | 1,115 ms median / 2,122 ms p95; all 5 saved their details | |
 
 Where the time goes (median per reply): speech-to-text 180 ms, endpointing 45 ms, **LLM first token 490 ms**, text-to-speech first byte 146 ms. The LLM is the biggest piece, and the main reason the 800 ms target was missed. 32% of replies came in under 800 ms and 85% under 1.5 s.
 
