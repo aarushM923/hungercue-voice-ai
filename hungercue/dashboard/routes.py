@@ -131,6 +131,7 @@ def build_router(settings: Settings) -> APIRouter:
             "day": start, "prev_day": start - timedelta(days=1), "next_day": start + timedelta(days=1),
             "pickups": pickups, "status": STATUS, "counts": counts,
             "calls": await c.repo.recent_calls(25),
+            "pending_accounts": await c.repo.pending_accounts(),
             "sms": await c.repo.recent_sms(25),
             "sms_enabled": settings.sms_enabled,
             "stats": latency_stats(stats_turns),
@@ -189,5 +190,22 @@ def build_router(settings: Settings) -> APIRouter:
         for pickup_id in needs_offer:
             await c.followup.send_offer(pickup_id)
         return RedirectResponse("/dashboard", status_code=303)
+
+    @router.post("/accounts/{account_id}/approve")
+    async def approve_account(
+        request: Request, account_id: int, _: str = Depends(require_login), __: None = Depends(require_same_origin)
+    ) -> Response:
+        """A coordinator confirmed (e.g. by calling the number back) that this web
+        app account belongs to the restaurant, shelter or volunteer with that phone."""
+        await container(request).repo.update_account(account_id, approved=True)
+        return RedirectResponse("/dashboard#accounts", status_code=303)
+
+    @router.post("/accounts/{account_id}/reject")
+    async def reject_account(
+        request: Request, account_id: int, _: str = Depends(require_login), __: None = Depends(require_same_origin)
+    ) -> Response:
+        """Delete the account. Its directory records are untouched, and its sign-in cookie stops working."""
+        await container(request).repo.delete_account(account_id)
+        return RedirectResponse("/dashboard#accounts", status_code=303)
 
     return router

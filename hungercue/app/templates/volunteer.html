@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Volunteer · HungerCue{% endblock %}
+{% block body %}
+<h1>Hi, {{ (form.get("name") or account.name).split(" ")[0] }}</h1>
+
+{% if offered %}
+<section aria-labelledby="offer-h" class="offer">
+  <h2 id="offer-h">Can you take this pickup?</h2>
+  {% set p = offered %}{% set show = ["restaurant", "shelter", "shelter_address"] %}{% include "_pickup.html" %}
+  {# Notes start with a source tag ("[app]", "[web form]") for coordinators; volunteers don't need it. #}
+  {% set note = p.notes.replace("[app]", "").replace("[web form]", "").strip() %}
+  {% if note %}<p class="muted">Notes: {{ note }}</p>{% endif %}
+  <div class="row">
+    <form method="post" action="/app/pickups/{{ p.id }}/accept"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Yes, I'll do it</button></form>
+    <form method="post" action="/app/pickups/{{ p.id }}/decline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" type="submit">Not this time</button></form>
+  </div>
+</section>
+{% endif %}
+
+<section aria-labelledby="mine-h">
+<h2 id="mine-h">Your pickups</h2>
+{% for p in upcoming %}
+  {% set show = ["restaurant", "shelter", "shelter_address"] %}{% include "_pickup.html" %}
+  {% if p.status == "accepted" %}
+  <form method="post" action="/app/pickups/{{ p.id }}/done" class="after-card"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" type="submit">Mark delivered</button></form>
+  {% endif %}
+{% else %}<p class="muted">{% if has_profile %}No pickups today. We'll offer you one when food comes up near you.{% else %}Tell us where and when you can help, and we'll start offering you pickups.{% endif %}</p>{% endfor %}
+</section>
+
+<section aria-labelledby="profile-h">
+<h2 id="profile-h">When and where you can help</h2>
+<form method="post" action="/app/volunteer" class="card" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if errors and not errors.form %}<p class="banner" role="alert">Please fix the fields marked below.</p>{% endif %}
+  {% with name="name", label="Your name", autocomplete="name" %}{% include "_field.html" %}{% endwith %}
+  {% with name="neighborhoods", label="Neighborhoods", hint="(New York City, separated by commas)" %}{% include "_field.html" %}{% endwith %}
+  <label class="check"><input type="checkbox" name="has_car" {% if form.get("has_car") %}checked{% endif %}> I have a car</label>
+  <fieldset>
+    <legend>Days and times</legend>
+    {% for day, label in days %}{% set slot = slots.get(day) %}
+    <div class="day">
+      <label class="check"><input type="checkbox" name="days" value="{{ day }}" aria-label="{{ label }}" {% if slot %}checked{% endif %}> <span aria-hidden="true">{{ label[:3] }}</span></label>
+      <input aria-label="{{ label }} from" name="start_{{ day }}" type="time" value="{{ slot.start if slot else '17:00' }}">
+      <input aria-label="{{ label }} until" name="end_{{ day }}" type="time" value="{{ slot.end if slot else '20:00' }}">
+    </div>
+    {% if errors.get("day_" ~ day) %}<p class="err">{{ errors["day_" ~ day] }}</p>{% endif %}
+    {% endfor %}
+  </fieldset>
+  <label class="check"><input type="checkbox" name="active" {% if form.get("active") %}checked{% endif %}> Send me pickup offers</label>
+  <button type="submit" class="primary">Save</button>
+</form>
+</section>
+{% endblock %}

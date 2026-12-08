@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Donate · HungerCue{% endblock %}
+{% block body %}
+<h1>Hi, {{ form.get("business_name") or account.name }}</h1>
+
+<section aria-labelledby="post-h">
+<h2 id="post-h">Post a donation</h2>
+<form method="post" action="/app/donate" class="card" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if errors and not errors.form %}<p class="banner" role="alert">Please fix the fields marked below.</p>{% endif %}
+  {% with name="items", label="What food is it?", hint="(e.g. sandwiches, bagels)" %}{% include "_field.html" %}{% endwith %}
+  <div class="row">
+    <div>{% with name="quantity", label="How much?", hint="(e.g. 3 trays)" %}{% include "_field.html" %}{% endwith %}</div>
+    <div>{% with name="servings", label="Servings", hint="(about)", inputmode="numeric" %}{% include "_field.html" %}{% endwith %}</div>
+  </div>
+  <label for="date">Pickup day</label>
+  <input id="date" name="date" type="date" min="{{ today }}" max="{{ max_date }}" value="{{ form.get('date', today) }}">
+  {% if errors.date %}<p class="err">{{ errors.date }}</p>{% endif %}
+  <div class="row">
+    <div><label for="start">From</label><input id="start" name="start" type="time" value="{{ form.get('start', '') }}"></div>
+    <div><label for="end">Until</label><input id="end" name="end" type="time" value="{{ form.get('end', '') }}"></div>
+  </div>
+  {% if errors.start %}<p class="err">{{ errors.start }}</p>{% endif %}
+  <fieldset>
+    <legend>What's in it? <span class="hint">(helps us pick the right shelter)</span></legend>
+    <div class="tags">
+    {% for value, label in food_tags %}
+      <label class="check"><input type="checkbox" name="tags" value="{{ value }}" {% if value in tags %}checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+    </div>
+  </fieldset>
+  <details {% if errors.business_name or errors.contact_name or errors.address %}open{% endif %}>
+    <summary>Pickup address and contact</summary>
+    {% with name="business_name", label="Business name", autocomplete="organization" %}{% include "_field.html" %}{% endwith %}
+    {% with name="contact_name", label="Contact person", autocomplete="name" %}{% include "_field.html" %}{% endwith %}
+    {% with name="address", label="Pickup address", autocomplete="street-address" %}{% include "_field.html" %}{% endwith %}
+  </details>
+  <label for="notes">Notes for the volunteer <span class="hint">(optional)</span></label>
+  <textarea id="notes" name="notes" rows="2">{{ form.get('notes', '') }}</textarea>
+  <button type="submit" class="primary">Post donation</button>
+</form>
+</section>
+
+<section aria-labelledby="list-h">
+<h2 id="list-h">Your donations</h2>
+{% for p in pickups %}{% set show = ["shelter", "volunteer"] %}{% include "_pickup.html" %}
+{% else %}<p class="muted">Nothing yet. Donations from the last week show up here.</p>{% endfor %}
+</section>
+{% endblock %}

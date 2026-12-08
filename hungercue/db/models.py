@@ -164,3 +164,26 @@ class SmsMessage(Base):
     # sent | pending_verification (SMS disabled until toll-free verification) | failed | received
     status: Mapped[str] = mapped_column(String(30), default="sent")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_local)
+
+
+class AppAccount(Base):
+    """A sign-in for the phone web app (/app), one per phone number.
+
+    The account is separate from the Restaurant/Shelter/Volunteer row it belongs
+    to: those rows can also be created by a phone call, and a phone call proves
+    nothing about who will later sign in online. The account is linked to its
+    directory row by phone number, and `approved` decides whether it may see and
+    change that row (see hungercue/app/routes.py for when approval is needed).
+    """
+
+    __tablename__ = "app_accounts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    phone: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    role: Mapped[str] = mapped_column(String(20))  # restaurant | shelter | volunteer
+    name: Mapped[str] = mapped_column(String(200), default="")
+    # Never the password itself: a salted scrypt hash (see hungercue/app/security.py).
+    password_hash: Mapped[str] = mapped_column(String(300))
+    approved: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now_local)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

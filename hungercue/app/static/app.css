@@ -1,0 +1,82 @@
+/* HungerCue web app. Phone first: one column, big tap targets, 16px+ text
+   (smaller text makes iPhones zoom into form fields). Same colours as the public site. */
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f7; --surface: #ffffff; --text: #0b0b0b; --text-2: #52514e;
+  --border: rgba(11, 11, 11, 0.12); --accent: #1f7a4d; --accent-text: #ffffff;
+  --accent-soft: #e5f2ea; --error: #b42318; --warn: #8a5a00; --warn-soft: #fdf3dc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d0d0d; --surface: #1a1a19; --text: #f0efec; --text-2: #c3c2b7;
+    --border: rgba(255, 255, 255, 0.14); --accent: #3fb57a; --accent-text: #08130d;
+    --accent-soft: #15301f; --error: #f97066; --warn: #f5c26b; --warn-soft: #2e2510;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--page); color: var(--text);
+       font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px; }
+.bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center;
+       padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top));
+       background: var(--accent); color: var(--accent-text); }
+.brand { color: inherit; font-weight: 800; font-size: 19px; text-decoration: none; letter-spacing: -0.01em; }
+h1 { font-size: 28px; line-height: 1.2; margin: 4px 0 8px; letter-spacing: -0.01em; }
+h2 { font-size: 20px; margin: 32px 0 10px; }
+h3 { font-size: 18px; margin: 2px 0 6px; }
+p { margin: 0 0 10px; }
+a { color: var(--accent); }
+.lede { font-size: 19px; color: var(--text-2); }
+.muted { color: var(--text-2); }
+.small { font-size: 15px; }
+.center { text-align: center; margin-top: 18px; }
+.card, .pickup { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+.pickup { margin-bottom: 10px; }
+.pickup p { margin-bottom: 4px; }
+.when { font-size: 15px; font-weight: 600; color: var(--text-2); }
+.pill { display: inline-block; font-size: 14px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
+        background: var(--page); border: 1px solid var(--border); }
+.pill-accepted, .pill-completed { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.pill-unmatched { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.offer { border: 2px solid var(--accent); border-radius: 16px; padding: 4px 14px 14px; margin-top: 16px; }
+.offer h2 { margin-top: 12px; }
+.stack { display: grid; gap: 10px; margin: 20px 0; }
+.choice { display: block; padding: 16px; border-radius: 14px; background: var(--surface);
+          border: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.choice strong { display: block; font-size: 18px; color: var(--accent); }
+.choice span { color: var(--text-2); font-size: 15px; }
+label { display: block; font-weight: 600; font-size: 15px; margin: 14px 0 4px; }
+.hint { font-weight: 400; color: var(--text-2); }
+input, textarea { width: 100%; font: inherit; font-size: 17px; padding: 11px 12px; border-radius: 10px;
+                  border: 1px solid var(--border); background: var(--page); color: var(--text); min-height: 46px; }
+input[type=checkbox], input[type=radio] { flex: none; width: 22px; height: 22px; min-height: 0; accent-color: var(--accent); margin: 0; }
+input[aria-invalid=true] { border-color: var(--error); }
+.check, .radio { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 10px 0; }
+fieldset { border: 0; padding: 0; margin: 16px 0 0; }
+legend { font-weight: 600; font-size: 15px; padding: 0; }
+.tags { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row form { margin: 0; }
+.day { display: grid; grid-template-columns: 3.7em minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: center; }
+/* minmax(0, ...) and min-width: 0 let the time boxes shrink to fit a narrow phone. */
+.day input[type=time] { min-width: 0; padding: 8px 4px; font-size: 16px; letter-spacing: -0.02em; }
+.day .check { margin: 6px 0; }
+details { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 8px; }
+summary { cursor: pointer; font-weight: 600; padding: 6px 0; color: var(--accent); }
+button, .button { display: block; width: 100%; margin-top: 18px; padding: 14px 18px; border-radius: 12px; border: 0;
+                  font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+.primary { background: var(--accent); color: var(--accent-text); border: 2px solid var(--accent); }
+.secondary { background: transparent; color: var(--accent); border: 2px solid var(--accent); }
+.row button { margin-top: 10px; }
+.after-card { margin: -4px 0 14px; }
+.after-card button { margin-top: 0; }
+form.inline { margin: 0; }
+button.link { width: auto; margin: 0; padding: 6px 4px; background: none; color: inherit; font-weight: 600; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bar :focus-visible { outline-color: var(--accent-text); }
+.err { color: var(--error); font-size: 15px; margin: 4px 0 0; }
+.banner { border: 1px solid var(--error); color: var(--error); border-radius: 10px; padding: 10px 12px; }
+.note { background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 10px 12px; font-weight: 600; }
+footer { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+@media (max-width: 360px) { .tags, .row { grid-template-columns: 1fr; } }

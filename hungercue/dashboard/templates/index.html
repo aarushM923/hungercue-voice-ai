@@ -85,6 +85,25 @@
   {% endif %}
 </section>
 
+{% if pending_accounts %}
+<section class="card" id="accounts">
+  <h2>Web app accounts waiting for approval</h2>
+  <p class="muted">These people signed up with a phone number we already have records for. Call the number back to confirm it's them before approving.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Signed up</th><th>Name</th><th>Phone</th><th>As</th><th></th></tr></thead>
+    <tbody>
+    {% for a in pending_accounts %}
+      <tr><td>{{ a.created_at.strftime('%b %d %H:%M') }}</td><td>{{ a.name }}</td><td>{{ a.phone }}</td><td>{{ a.role }}</td>
+        <td class="actions">
+          <form method="post" action="/dashboard/accounts/{{ a.id }}/approve"><button type="submit" class="primary">Approve</button></form>
+          <form method="post" action="/dashboard/accounts/{{ a.id }}/reject"><button type="submit" class="quiet">Reject</button></form>
+        </td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
 <section class="card">
   <div class="chart-head">
     <h2>Pickups</h2>

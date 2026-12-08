@@ -16,7 +16,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
+from fastapi.staticfiles import StaticFiles
 
+from hungercue.app.routes import STATIC_DIR, build_app_router
 from hungercue.config import Settings, get_settings
 from hungercue.dashboard.routes import build_router
 from hungercue.pipeline.call_session import CallSession
@@ -76,6 +78,9 @@ def create_app(settings: Settings | None = None, builder: ContainerBuilder = bui
     app.state.settings = settings
     app.include_router(build_router(settings))  # /dashboard (password protected)
     app.include_router(build_public_router(settings))  # / home page and the online donation form
+    app.include_router(build_app_router(settings))  # /app: the phone web app (needs SECRET_KEY)
+    # The app's styles and icons. Public files only; nothing private is ever put here.
+    app.mount("/app/static", StaticFiles(directory=STATIC_DIR), name="app_static")
 
     def container_of(request: Request | WebSocket) -> AppContainer:
         return request.app.state.container  # type: ignore[no-any-return]

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Almost there, {{ account.name }}</h1>
+<div class="card">
+  <p>We already have records for {{ account.phone|phone }} from an earlier call. To keep them private, a coordinator will confirm this account is yours, usually within a day.</p>
+  <p>Need something now? Call <a href="tel:{{ phone }}">{{ phone_display }}</a> and our assistant can help straight away.</p>
+</div>
+{% endblock %}

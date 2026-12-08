@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Rescue food in New York, from your phone</h1>
+<p class="lede">Restaurants post extra food. Volunteers pick it up. Shelters get it the same day.</p>
+<div class="stack">
+  <a class="choice" href="/app/signup?role=restaurant"><strong>I have food to give</strong><span>Restaurants, bakeries, caterers</span></a>
+  <a class="choice" href="/app/signup?role=shelter"><strong>I run a shelter or pantry</strong><span>Tell us what you can take</span></a>
+  <a class="choice" href="/app/signup?role=volunteer"><strong>I want to volunteer</strong><span>Pick up and drop off nearby</span></a>
+</div>
+<p class="center">Already have an account? <a href="/app/login">Sign in</a></p>
+{% endblock %}

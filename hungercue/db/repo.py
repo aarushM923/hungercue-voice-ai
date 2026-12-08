@@ -14,7 +14,7 @@ from typing import Any, TypeVar
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from hungercue.db.models import Call, Pickup, Restaurant, Shelter, SmsMessage, Turn, Volunteer
+from hungercue.db.models import AppAccount, Call, Pickup, Restaurant, Shelter, SmsMessage, Turn, Volunteer
 from hungercue.db.session import Database
 from hungercue.timeutil import now_local
 
@@ -187,6 +187,60 @@ class Repo:
                 .order_by(Pickup.offered_at.desc())
                 .limit(1)
             )
+
+    async def pickups_for(self, column: str, record_id: int, since: datetime) -> list[Pickup]:
+        """Pickups belonging to one restaurant, shelter or volunteer, starting from `since`.
+
+        `column` is "restaurant_id", "shelter_id" or "volunteer_id". It comes from
+        our own code, never from a visitor, and is checked against that list anyway.
+        """
+        if column not in ("restaurant_id", "shelter_id", "volunteer_id"):
+            raise ValueError(f"unknown pickup owner column: {column}")
+        async with self.db.session() as s:
+            rows = await s.scalars(
+                select(Pickup)
+                .where(getattr(Pickup, column) == record_id, Pickup.pickup_end >= since)
+                .options(selectinload(Pickup.restaurant), selectinload(Pickup.shelter), selectinload(Pickup.volunteer))
+                .order_by(Pickup.pickup_start)
+            )
+            return list(rows)
+
+    # ---------- web app accounts ----------
+
+    async def create_account(self, phone: str, role: str, name: str, password_hash: str, approved: bool) -> AppAccount:
+        async with self.db.session() as s:
+            account = AppAccount(phone=phone, role=role, name=name, password_hash=password_hash, approved=approved)
+            s.add(account)
+            await s.flush()
+            return account
+
+    async def account_by_phone(self, phone: str) -> AppAccount | None:
+        async with self.db.session() as s:
+            return await s.scalar(select(AppAccount).where(AppAccount.phone == phone))
+
+    async def get_account(self, account_id: int) -> AppAccount | None:
+        async with self.db.session() as s:
+            return await s.get(AppAccount, account_id)
+
+    async def pending_accounts(self) -> list[AppAccount]:
+        async with self.db.session() as s:
+            rows = await s.scalars(
+                select(AppAccount).where(AppAccount.approved.is_(False)).order_by(AppAccount.created_at)
+            )
+            return list(rows)
+
+    async def update_account(self, account_id: int, **fields: Any) -> None:
+        async with self.db.session() as s:
+            account = await s.get(AppAccount, account_id)
+            if account is not None:
+                for key, value in fields.items():
+                    setattr(account, key, value)
+
+    async def delete_account(self, account_id: int) -> None:
+        async with self.db.session() as s:
+            account = await s.get(AppAccount, account_id)
+            if account is not None:
+                await s.delete(account)
 
     # ---------- calls, transcripts and latency ----------
 

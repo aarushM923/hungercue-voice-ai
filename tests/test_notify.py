@@ -133,7 +133,8 @@ async def test_pickup_change_hook_sees_each_status(repo: Repo) -> None:
     f.on_pickup_change = hook
     await f.offer_next(pid, now=OFFERED_AT)
     await f.accept(pid)
-    assert seen == ["offered", "accepted"]
+    await f.complete(pid)  # the volunteer marked it delivered in the web app
+    assert seen == ["offered", "accepted", "completed"]
 
     async def broken(p) -> None:
         raise RuntimeError("sheets down")

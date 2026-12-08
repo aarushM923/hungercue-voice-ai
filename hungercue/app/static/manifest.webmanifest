@@ -1,0 +1,15 @@
+{
+  "name": "HungerCue",
+  "short_name": "HungerCue",
+  "description": "Rescue surplus food in New York: post donations, update shelter needs, accept volunteer pickups.",
+  "start_url": "/app/home",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#f9f9f7",
+  "theme_color": "#1f7a4d",
+  "icons": [
+    {"src": "/app/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/app/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/app/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

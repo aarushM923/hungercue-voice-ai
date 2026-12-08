@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>You're offline</h1>
+<p class="lede">Reconnect to see your pickups. You can still call us: phone calls don't need the internet.</p>
+<a class="primary button" href="tel:{{ phone }}">Call {{ phone_display }}</a>
+{% endblock %}

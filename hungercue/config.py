@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     dashboard_user: str = "coordinator"
     dashboard_password: str = ""  # empty disables the dashboard entirely (safe default)
 
+    # --- Phone web app (/app) ---
+    # Signs the sign-in cookies. Long and random (python -c "import secrets; print(secrets.token_hex(32))").
+    # Empty disables the web app entirely, like the dashboard without a password.
+    secret_key: str = ""
+
     # --- Call behaviour ---
     echo_mode: bool = False  # milestone-1 mode: play the caller's audio straight back
     # Endpointing: how long a pause counts as "the caller finished". Shorter = faster

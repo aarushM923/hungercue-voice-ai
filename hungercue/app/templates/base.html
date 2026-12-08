@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}HungerCue{% endblock %}</title>
+{# Lets phones install the app to the home screen (see static/manifest.webmanifest). #}
+<link rel="manifest" href="/app/manifest.webmanifest">
+<meta name="theme-color" content="#1f7a4d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HungerCue">
+<link rel="apple-touch-icon" href="/app/static/icon-180.png">
+<link rel="icon" href="/app/static/icon-192.png">
+<link rel="stylesheet" href="/app/static/app.css">
+{# All code lives in files, none inline: the page's security policy blocks inline scripts. #}
+<script src="/app/static/app.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/app">HungerCue</a>
+  {% if account %}
+  <form method="post" action="/app/logout" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="link" type="submit">Sign out</button>
+  </form>
+  {% endif %}
+</header>
+<main class="wrap">
+{% if message %}<p class="note" role="status">{{ message }}</p>{% endif %}
+{% if errors.form %}<p class="banner" role="alert">{{ errors.form }}</p>{% endif %}
+{% block body %}{% endblock %}
+</main>
+<footer class="wrap muted small">
+  <p>Prefer to talk? Call <a href="tel:{{ phone }}">{{ phone_display }}</a>, any time.</p>
+</footer>
+</body>
+</html>

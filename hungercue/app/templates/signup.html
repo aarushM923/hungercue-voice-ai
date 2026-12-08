@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Create an account · HungerCue{% endblock %}
+{% block body %}
+<h1>Create an account</h1>
+<form method="post" action="/app/signup" class="card" novalidate>
+  <fieldset>
+    <legend>I am a</legend>
+    {% for value, label in roles.items() %}
+    <label class="radio"><input type="radio" name="role" value="{{ value }}" {% if form.get('role') == value %}checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+    {% if errors.role %}<p class="err">{{ errors.role }}</p>{% endif %}
+  </fieldset>
+  {% with name="name", label="Your name or organization", autocomplete="organization" %}{% include "_field.html" %}{% endwith %}
+  {% with name="phone", label="Phone number", hint="(this is how you sign in)", type="tel", autocomplete="tel", inputmode="tel" %}{% include "_field.html" %}{% endwith %}
+  {% with name="password", label="Password", hint="(8 or more characters)", type="password", autocomplete="new-password" %}{% include "_field.html" %}{% endwith %}
+  {% with name="password2", label="Password again", type="password", autocomplete="new-password" %}{% include "_field.html" %}{% endwith %}
+  <button type="submit" class="primary">Create account</button>
+  <p class="muted small">If you've already called HungerCue from this number, a coordinator confirms it's you before your account opens.</p>
+</form>
+<p class="center">Have an account? <a href="/app/login">Sign in</a></p>
+{% endblock %}
