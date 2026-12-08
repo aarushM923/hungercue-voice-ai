@@ -5,14 +5,14 @@ How to take real calls on +1 (888) 958-3920 with the server running on your Mac.
 Steps marked **(owner)** change the phone number or cost money; only you do those, or tell Claude Code to.
 
 ## 0. Before you start
-- `.env` needs a working `TWILIO_AUTH_TOKEN`. The current one is rejected: copy the Auth Token from the Twilio Console home page (Account Info box; click to reveal) into `.env`. Without it the server can't check that webhook requests really come from Twilio, and it rejects every call.
-- Calls cost about $0.013 per minute (toll-free inbound) plus about $0.075 per call in OpenAI and Deepgram usage.
+- `.env` needs the real `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` from the Twilio Console home page (Account Info box). Without them the server can't check that webhook requests really come from Twilio, and it rejects every call. (Fixed and checked Dec 7 2026.)
+- Calls cost about $0.026 per minute in Twilio charges (toll-free inbound plus the audio stream) plus about $0.05 per call in OpenAI and Deepgram usage: roughly $0.10 for a 2-minute call.
 
 ## 1. Install the tunnel (free, once)
 We use Cloudflare's `cloudflared`. A "quick tunnel" needs no account; its address changes each time you start it.
-This makes a `~/bin` folder, downloads Cloudflare's official release archive into it, and unpacks the `cloudflared` program:
+Already done on this Mac: Cloudflare's official release is at `.venv/bin/cloudflared` (signed by Cloudflare, team ID 68WVV388M8). To install it again, this downloads the release archive and unpacks it there:
 ```bash
-mkdir -p ~/bin && curl -L -o ~/bin/cloudflared.tgz https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-arm64.tgz && tar xzf ~/bin/cloudflared.tgz -C ~/bin
+curl -L -o /tmp/cloudflared.tgz https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-arm64.tgz && tar xzf /tmp/cloudflared.tgz -C .venv/bin
 ```
 
 ## 2. Start the server
@@ -23,13 +23,13 @@ Leave it running. Check http://localhost:8000/healthz says `{"ok":true}`.
 
 ## 3. Start the tunnel (second terminal tab)
 ```bash
-~/bin/cloudflared tunnel --url http://localhost:8000
+.venv/bin/cloudflared tunnel --no-autoupdate --url http://localhost:8000
 ```
 It prints an address like `https://random-words.trycloudflare.com`. Put it in `.env` as `PUBLIC_BASE_URL` (no trailing slash), then restart the server (step 2). The server uses this address to rebuild the URL Twilio signed, and to tell Twilio where the audio WebSocket is.
 
 ## 4. Point the number at the tunnel **(owner)**
 1. Twilio Console, Phone Numbers, Manage, Active numbers, click +1 888 958 3920.
-2. Under Voice Configuration, **write down the current "A call comes in" URL** (record it in `docs/PROGRESS.md`) so it can be restored.
+2. Under Voice Configuration, note the current "A call comes in" URL so it can be restored. As of Dec 7 2026 it is `https://hungercue-voice-ai.onrender.com/voice` (recorded in `docs/PROGRESS.md`).
 3. Set "A call comes in" to Webhook, `https://<tunnel address>/voice`, HTTP POST. Save.
 4. Leave the Messaging settings alone while SMS verification is pending.
 

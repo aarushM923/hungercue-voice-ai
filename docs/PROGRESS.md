@@ -72,7 +72,7 @@ Other misses worth knowing: restaurant business name 88.6% and address 90% (mish
 - Biggest known gap: latency. The LLM's first token (490 ms median) alone is over half the 800 ms budget.
 
 ## Open questions
-- Twilio auth token in `.env` is invalid; needed before live calls (Phase 3).
+- Twilio credentials fixed Dec 7 2026 (account active). Before any change, the number +1 (888) 958-3920 had: voice webhook `POST https://hungercue-voice-ai.onrender.com/voice` (the old v1 deployment), SMS webhook `POST https://demo.twilio.com/welcome/sms/reply/` (Twilio's placeholder). Restore these values if the live-call test is undone.
 - Should `FINISH_SPEC.md` be committed? It mentions resume plans and the repo is public, so it is left untracked for now.
 
 ## Spend
