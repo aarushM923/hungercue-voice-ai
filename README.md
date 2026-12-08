@@ -5,9 +5,9 @@ to the agent like they would to a dispatcher, and the call ends with a booked
 pickup matched to a shelter and a volunteer, confirmed by text. Shelters and
 volunteers call the same number to update their capacity and availability.
 
-> **Status:** built and tested end to end in simulation (133 automated tests,
-> CI green). Evaluation numbers below are filled in after the first 100-call run.
-> Texting is built but **switched off until Twilio toll-free verification is
+> **Status:** built and tested end to end in simulation: 186 automated tests (CI green) and a
+> 100-call evaluation through the real speech and language services (results below). Not yet tested
+> on live phone calls. Texting is built but **switched off until Twilio toll-free verification is
 > approved**; texts are logged as "pending verification" until then.
 
 ## How a call works
@@ -81,18 +81,28 @@ Before scoring, **hard rules** rule pairs out entirely: dietary conflicts (pork 
 .venv/bin/python -m evals.run --suite dry     # 3 calls, one of each caller type
 .venv/bin/python -m evals.run --suite smoke   # 20 calls (CI runs this on every pull request)
 .venv/bin/python -m evals.run --suite full    # all 100
+.venv/bin/python -m evals.run --suite full --only S048,S091   # just these calls, to check a fix
 ```
+
+`--max-cost 8` stops starting new calls once a run has spent $8. If the internet drops, the runner pauses new calls until it's back and reruns any call that overlapped the outage (both attempts are kept, and the report counts reruns).
 
 Each run writes `metrics.json`, `results.json` and `report.md` under `evals/results/`.
 
-| Metric | Result |
-|---|---|
-| Caller classification accuracy | pending first run |
-| Slot accuracy (items, quantity, time, address, ...) | pending first run |
-| Task completion | pending first run |
-| Latency p50 / p95 | pending first run |
-| Barge-in success | pending first run |
-| Cost per call | pending first run |
+Results of the full 100-call run on Dec 7 2026 (`evals/results/full-20261207-201916/report.md`):
+
+| Metric | Result | Target |
+|---|---|---|
+| Caller classification accuracy | 100% | |
+| Slot accuracy (items, quantity, time, address, ...) | 92.1% (593 of 644 fields) | |
+| Task completion | 95% (97.5% of 81 English calls, 84.2% of 19 Spanish calls) | |
+| Voice-to-voice latency, median / p95 (as the caller hears it) | 936 ms / 2,048 ms | under 800 ms / under 1,500 ms: **missed** |
+| Barge-in success | 91.3% of 23 interruptions (median 521 ms to go quiet) | |
+| Cost per call (about 2 minutes, including Twilio toll-free minutes) | about $0.10 | |
+| Calls with errors | 1 of 100 | |
+
+Where the time goes (median per reply): speech-to-text 180 ms, endpointing 45 ms, **LLM first token 490 ms**, text-to-speech first byte 146 ms. The LLM is the biggest piece, and the main reason the 800 ms target was missed. 32% of replies came in under 800 ms and 85% under 1.5 s.
+
+**All 5 failed calls were shelters.** Two were Spanish callers whose English shelter name the speech-to-text kept mangling, so the agent read it back again and again and never saved. One collected everything but the name, and the caller hung up. Two had a save rejected for a missing address, and the agent then told the caller "I updated your details" without saving again. The prompt and tool fixes are in commit "Fix the shelter call failures found by the full eval". Rerunning just those 5 calls with the fixes: 4 now get every field right. The fifth (Spanish, cafe noise, mumbling, spelling an English name letter by letter) now saves a record, but with the name and street garbled. The table above is the run as measured, before these fixes.
 
 Slot accuracy uses exact, deterministic rules per field (no LLM judge), so a score can always be traced to a specific miss; see `evals/score.py`.
 
@@ -159,14 +169,24 @@ evals/                 100-call evaluation suite
 tests/                 pytest suite (all external services faked)
 ```
 
+## How to demo it
+
+About five minutes. The phone line has to reach your server first: either the deployed app or a tunnel to your laptop (see `docs/RUNBOOK.md`).
+
+1. **Home page.** Open `/`. Point out the tap-to-call number and the online donation form, which books through the same code as the phone agent.
+2. **A restaurant call.** Call the number and say something like: *"Hi, this is Fresh Bowl at 162 Graham Avenue. We have about 30 servings of rice and beans, can someone pick up between 4 and 6 today?"* While the agent is reading the details back, cut in with *"actually, make it 40"*. It stops mid-word, and its next sentence uses 40.
+3. **Dashboard.** Open `/dashboard` (password from `.env`). Show the call with its transcript and stereo recording (caller left, agent right), the pickup it booked with the shelter and volunteer it was matched to, and the latency chart that splits each reply into speech-to-text, LLM and text-to-speech time.
+4. **A volunteer call.** Call again: *"I'm a volunteer, I'm free Mondays and Tuesdays from 10 to 4 around Park Slope."* Refresh the dashboard: the availability is updated and used for the next match.
+5. **No phone handy?** `.venv/bin/python -m evals.run --suite dry` runs three simulated calls through the real pipeline (about $0.20 of API use). Open the `report.md` it writes.
+
 ## Deploying (Fly.io)
 
 `Dockerfile` and `fly.toml` are ready but **nothing has been deployed**. Deploying and pointing the phone number at it are deliberate, manual steps (see `fly.toml` comments).
 
 ## Explaining it in an interview
 
-- **Why streaming everywhere?** A batch pipeline (record, transcribe, think, speak) adds every stage's full time together. Streaming overlaps them: transcription finishes as the caller stops, and TTS starts on the first sentence while the model is still writing. That's how the reply can start in well under a second.
+- **Why streaming everywhere?** A batch pipeline (record, transcribe, think, speak) adds every stage's full time together. Streaming overlaps them: transcription finishes as the caller stops, and TTS starts on the first sentence while the model is still writing. That's how the reply starts in about a second (936 ms median in the 100-call eval).
 - **How does barge-in work?** Three concurrent asyncio tasks per call (listening, transcribing, speaking). When VAD hears the caller during the agent's turn, the speaking task is cancelled. Python's task cancellation stops the LLM stream and TTS requests in flight, and a Twilio `clear` drops audio already queued. Because the LLM usually finishes writing long before the audio finishes playing, per-sentence Twilio marks tell us what was really heard, and the model is told what was cut off.
-- **How do you know it works?** Unit tests for every module with every external service faked, an offline end-to-end call test, and an eval that pushes 100 realistic simulated calls through the real pipeline in real time and scores each captured field against ground truth. CI runs a 20-call version on every pull request and fails on regressions.
+- **How do you know it works?** Unit tests for every module with every external service faked, an offline end-to-end call test, and an eval that pushes 100 realistic simulated calls through the real pipeline in real time and scores each captured field against ground truth. CI runs a 20-call version on every pull request (once the API keys are added as repository secrets) and fails on regressions.
 - **Hardest bug?** An intermittent test hang. Shutdown cancelled a background task mid-database-query without waiting for it, so SQLAlchemy's connection cleanup was left waiting on a driver thread that had already exited. It was found by instrumenting the event loop to print the stuck task, reproduced, then fixed by awaiting cancelled tasks before closing the database, with a regression test that fails without the fix.
 - **Why greedy and Hungarian?** Greedy is instant and right for a single new donation; Hungarian is optimal for a batch. There's a test showing a case where greedy strands a donation and Hungarian doesn't.

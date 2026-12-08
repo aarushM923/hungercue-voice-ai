@@ -25,7 +25,7 @@ Acceptance: dry run `dry-20261205-191758`: 3/3 calls, **0 errors**, slot accurac
 ### Public web page (Dec 5 2026)
 Owner asked for an app; agreed on a simple public page instead of a mobile app. `/` shows the number with tap to call and how each caller type uses it; restaurants can book online through the same booking and matching code as the phone agent. See README.
 
-### Phase 2: evals (in progress)
+### Phase 2: evals (done Dec 7 2026)
 - Smoke run 1 (Dec 5, `smoke-20261205-192256`): 19 of 20 calls finished, then the run **hung for two days** on call S082 and was killed; its results were only in memory and were lost. Cause: Deepgram stopped reading audio, every send to it then waited forever inside the call loop (the call froze right after the greeting), and the cleanup blocked on the same connection while `asyncio.wait_for` waited without limit for the cancelled session. Fixed in the product (send and close time limits, one reconnect, then a voicemail fallback) and in the harness (`settle()` with `asyncio.wait`, a per-call watchdog, results written to `results.jsonl` as each call finishes). Regression tests for each.
 - From that run's database: S034 (restaurant, cafe noise, mumbling) failed because the house number "162" was misheard many ways and the agent read back a wrong address ten times without changing approach.
 - Latency: the LLM's first token is the largest stage (about 530 ms median). Moved the per-call details to the end of the system prompt so OpenAI's prompt cache covers the shared instructions from the first turn of every call (measured 360 ms cached vs 514 ms uncached).
@@ -39,10 +39,37 @@ Owner asked for an app; agreed on a simple public page instead of a mobile app. 
 
 - Smoke run 3 (Dec 7, `smoke-20261207-194440`), after the fixes above: **not usable as a measurement.** The home internet dropped after the 4th call (DNS lookups failed: "nodename nor servname provided"), so 16 of 20 calls hit connection errors. The 4 calls before the outage all completed with every field right. Useful side result: when OpenAI or Deepgram could not be reached mid-call, the agent apologised and fell back to voicemail instead of hanging, and the watchdog never fired. Its numbers are left out of every summary.
 - Also added: a new restaurant can't be saved without a business name; the "trouble hearing you" line is now said in Spanish on Spanish calls.
+- Before the full run: fixed a real race found by a flaky test (the caller's line was saved before the reply started, so for a moment a caller who resumed talking wasn't treated as interrupting); the runner now pauses during internet outages and has a `--max-cost` cap; Twilio voice is priced at the toll-free rate.
+
+**Full run (Dec 7, `full-20261207-201916`), the Phase 2 result.** 100 calls, 1 errored (a call that hit the 5 minute limit), 0 reruns for outages, $6.44 real spend.
+
+| Metric | Result | Target | Met? |
+|---|---|---|---|
+| Caller classification | 100% | | |
+| Slot accuracy | 92.1% (593/644) | | |
+| Task completion | 95% (English 97.5% of 81, Spanish 84.2% of 19) | | |
+| Latency median, caller side | 936 ms | under 800 ms | no |
+| Latency p95, caller side | 2,048 ms | under 1.5 s | no |
+| Barge-in success | 91.3% of 23, median 521 ms to go quiet | | |
+| Errored calls | 1 | 0 (spec checklist) | no |
+| Cost per call | $0.10 (about 2 minutes, incl. Twilio toll-free estimate) | | |
+
+Latency by stage (median): STT 180 ms, endpointing 45 ms, LLM first token 490 ms, TTS first byte 146 ms. 32% of replies under 800 ms, 85% under 1.5 s.
+
+The 5 failures were all shelters:
+- **S048, S085 (Spanish):** speech-to-text mangled an English shelter name ("St. Mark's Pantry" heard as "FT Max Pantry"); the agent read it back five or more times and never saved. S048 hit the time limit (the one errored call).
+- **S058 (Spanish, cafe noise, mumbling):** collected and confirmed everything except the name; the save was rejected for the missing name and the caller hung up before it could be asked.
+- **S091, S098 (English):** the save was rejected for the missing address; the agent asked for it, then told the caller "I updated your details" **without saving again**. The worst kind of failure, because the caller is told something false.
+
+Fixes (commit "Fix the shelter call failures found by the full eval"): ask a new shelter's name and address first; after a spelling attempt or three corrections, save the best version with an "UNCONFIRMED" note; a rejected save says "NOT SAVED ... call the tool again"; the prompt forbids saying something is saved unless the tool returned ok. Rerun of just those 5 calls (`only-20261207-205428`, $0.41): S048, S085, S091, S098 now 7/7 fields; S058 now saves a record but with the name and street garbled (4/7), and hit the time limit after asking for spellings many times. Spelled-out letters in noisy Spanish audio are a known limit of the speech-to-text.
+
+Other misses worth knowing: restaurant business name 88.6% and address 90% (misheard names like "Greenleaf Deaddy" in Spanish calls); volunteer neighborhoods 88% ("Bethdy" for Bed-Stuy).
 
 ## Next
-- Phase 2: the full 100-call run (budget allows exactly one).
-- Biggest known gap: latency. Median is about 1.0 s against an 800 ms target.
+- Phase 3: three live calls. Needs a valid Twilio Auth Token in `.env`, and your OK to point the number's webhook at a tunnel.
+- Phase 4: CI is green on every push. Add `OPENAI_API_KEY` and `DEEPGRAM_API_KEY` as repository secrets so the smoke eval runs on pull requests (baseline from the full run is committed).
+- Phase 5: pull request from `v2` to `main` once you approve.
+- Biggest known gap: latency. The LLM's first token (490 ms median) alone is over half the 800 ms budget.
 
 ## Open questions
 - Twilio auth token in `.env` is invalid; needed before live calls (Phase 3).
@@ -58,7 +85,9 @@ Owner asked for an app; agreed on a simple public page instead of a mobile app. 
 | Dec 5 2026 | LLM latency measurement (7 requests) | under $0.01 |
 | Dec 7 2026 | Smoke run 2 | $1.48 |
 | Dec 7 2026 | Smoke run 3 (spoiled by an internet outage) | $0.58 |
-| **Eval total so far** | | **about $5.03 at most** (owner approved up to $15 for Phase 2 on Dec 5) |
+| Dec 7 2026 | Full 100-call run | $6.44 |
+| Dec 7 2026 | Rerun of the 5 failed calls after fixes | $0.41 |
+| **Eval total** | | **about $11.88 at most** (owner approved up to $15 for Phase 2 on Dec 5) |
 | Before v2 | Twilio (reported by owner, about $30; breakdown not checked because the token is invalid) | about $30 |
 
 Rows before Dec 7 counted the agent cost including an estimate of Twilio's per-minute charge, which evals never pay, so they are upper bounds (smoke run 2 really cost about $1.06). From Dec 7 the runner counts real spend only and `--max-cost` stops new calls at a limit. Measured eval cost was about $0.09 per call (agent $0.075 plus simulated caller $0.016): about $1.80 per smoke run and $9 per full run, more than the $3 estimate in `FINISH_SPEC.md`.

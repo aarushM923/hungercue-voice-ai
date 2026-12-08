@@ -465,3 +465,11 @@ def test_baselines_come_from_the_full_run(tmp_path: Path, monkeypatch) -> None:
     assert full["calls"] == len(results) and smoke["calls"] == 20
     assert smoke["slot_accuracy"] == 1.0  # exactly the 20 CI scenarios, nothing else
     assert json.loads((tmp_path / "baseline-smoke.json").read_text())["calls"] == 20
+
+
+def test_pick_only_runs_the_named_scenarios() -> None:
+    from evals.run import pick
+
+    assert [s.id for s in pick("full", "S048, S091")] == ["S048", "S091"]
+    with pytest.raises(SystemExit):
+        pick("full", "S999")

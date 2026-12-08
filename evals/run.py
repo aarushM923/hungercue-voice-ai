@@ -9,6 +9,7 @@ Options:
   --check-baseline    exit with an error if results regress vs evals/baseline-<suite>.json (CI uses this)
   --write-baseline    save this run's metrics as the new baseline
   --max-cost USD      stop starting new calls once the run has spent this much
+  --only S048,S091    run only these scenarios (to check a fix cheaply)
 
 Needs OPENAI_API_KEY and DEEPGRAM_API_KEY in .env. Makes no phone calls and
 sends no texts; it only uses those two APIs.
@@ -135,10 +136,17 @@ def baseline_path(suite: str) -> Path:
     return EVAL_DIR / f"baseline-{suite}.json"
 
 
-def pick(suite: str) -> list:
+def pick(suite: str, only: str = "") -> list:
     if not SCENARIO_FILE.exists():
         save(generate())
     scenarios = load()
+    if only:
+        # e.g. --only S048,S091: rerun just these calls to check a fix cheaply.
+        wanted = {x.strip() for x in only.split(",") if x.strip()}
+        unknown = wanted - {s.id for s in scenarios}
+        if unknown:
+            raise SystemExit(f"Unknown scenario ids: {', '.join(sorted(unknown))}")
+        return [s for s in scenarios if s.id in wanted]
     if suite == "dry":
         # One of each caller type, so the dry run touches every scoring path.
         return [next(s for s in scenarios if s.caller_type == t) for t in ("restaurant", "shelter", "volunteer")]
@@ -154,8 +162,9 @@ async def main(args: argparse.Namespace) -> int:
         print(f"Missing in .env: {', '.join(missing)}")
         return 2
     stamp = now_local(settings.timezone).strftime("%Y%m%d-%H%M%S")
-    out = Path(args.out) if args.out else EVAL_DIR / "results" / f"{args.suite}-{stamp}"
-    raw = EVAL_DIR / "results" / "raw" / f"{args.suite}-{stamp}"
+    name = "only" if args.only else args.suite
+    out = Path(args.out) if args.out else EVAL_DIR / "results" / f"{name}-{stamp}"
+    raw = EVAL_DIR / "results" / "raw" / f"{name}-{stamp}"
     raw.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -189,7 +198,7 @@ async def main(args: argparse.Namespace) -> int:
             classifier=classifier,
         )
 
-    scenarios = pick(args.suite)
+    scenarios = pick(args.suite, args.only)
     sem = asyncio.Semaphore(args.concurrency)
     results: list[dict] = []
 
@@ -263,6 +272,8 @@ async def main(args: argparse.Namespace) -> int:
     (out / "results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False, default=str))
     (out / "metrics.json").write_text(json.dumps(metrics, indent=1))
     title = {"dry": "Eval dry run", "smoke": "Smoke eval (20 calls)", "full": "Full eval (100 calls)"}[args.suite]
+    if args.only:
+        title = f"Rerun of selected calls ({args.only})"
     (out / "report.md").write_text(report.to_markdown(metrics, results, title))
     print(f"\nReport: {out / 'report.md'}")
     print(json.dumps({k: metrics[k] for k in ("slot_accuracy", "classification_accuracy", "task_completion_rate",
@@ -290,6 +301,7 @@ def cli() -> None:
     p.add_argument("--out", default="")
     p.add_argument("--check-baseline", action="store_true")
     p.add_argument("--write-baseline", action="store_true")
+    p.add_argument("--only", default="", help="comma-separated scenario ids to run, e.g. S048,S091")
     p.add_argument("--max-cost", type=float, default=None,
                    help="stop starting new calls once this many dollars are spent")
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
